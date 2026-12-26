@@ -10,18 +10,31 @@ from datetime import UTC, datetime, timedelta
 from app.core.config import get_settings
 from app.modules.connections import client
 from app.modules.connections.base import Account, Tokens, safe_code
-from app.modules.connections.client import AccessInvalidError, PlatformError
+from app.modules.connections.client import AccessInvalidError, RefusedError
 
 API = "https://open.tiktokapis.com"
 AUTHORIZE = "https://www.tiktok.com/v2/auth/authorize/"
 INVALID_TOKEN = {"access_token_invalid", "invalid_grant"}
 
 
-def _check(status: int, code: object) -> None:
+DIRECT_SCOPE = "video.publish"
+MESSAGES = {
+    "scope_not_authorized": "Falta permissão. Desconecte e conecte a conta de novo.",
+    "rate_limit_exceeded": "Pedidos demais em pouco tempo. Espere um minuto.",
+    "spam_risk_too_many_pending_share": "Já há rascunhos demais esperando no aplicativo do TikTok."
+    " Conclua ou apague algum e tente em até 24 horas.",
+    "spam_risk_too_many_posts": "A conta chegou ao limite de publicações por API em 24 horas.",
+    "reached_active_user_cap": "O aplicativo chegou ao limite diário de contas da TikTok.",
+    "unaudited_client_can_only_post_to_private_accounts": "Sem a auditoria da TikTok, só é"
+    " possível publicar direto em conta privada.",
+}
+
+
+def check_reply(status: int, code: object) -> None:
     if status == 200 and code in (None, "", "ok"):
         return
-    message = f"A TikTok recusou o pedido (código {safe_code(code)})."
-    raise (AccessInvalidError if code in INVALID_TOKEN else PlatformError)(message)
+    message = f"A TikTok recusou o pedido (código {safe_code(code)}). {MESSAGES.get(code, '')}"
+    raise (AccessInvalidError if code in INVALID_TOKEN else RefusedError)(message.strip())
 
 
 def _after(seconds: object) -> datetime | None:
@@ -32,11 +45,17 @@ def _after(seconds: object) -> datetime | None:
 class TikTok:
     key = "tiktok"
     label = "TikTok"
-    scopes = {
-        "user.info.basic": "Identificar a conta",
-        "video.upload": "Enviar vídeo como rascunho, quando você autorizar",
-    }
-    validated = False
+
+    @property
+    def scopes(self) -> dict[str, str]:
+        scopes = {
+            "user.info.basic": "Identificar a conta",
+            "video.upload": "Enviar vídeo como rascunho, quando você autorizar",
+        }
+        # A TikTok só concede esta depois de aprovar o aplicativo. Pedir antes derruba o login.
+        if get_settings().tiktok_direct_post:
+            scopes[DIRECT_SCOPE] = "Publicar direto na conta, quando você autorizar"
+        return scopes
 
     def missing_settings(self) -> list[str]:
         settings = get_settings()
@@ -68,7 +87,7 @@ class TikTok:
             "client_secret": settings.tiktok_client_secret.get_secret_value(),
         }
         status, data = client.request("POST", f"{API}{path}", form=app | form)
-        _check(status, data.get("error"))
+        check_reply(status, data.get("error"))
         return data
 
     def _tokens(self, data: dict) -> Tokens:
@@ -87,7 +106,7 @@ class TikTok:
             query={"fields": "open_id,display_name"},
             bearer=access,
         )
-        _check(status, (data.get("error") or {}).get("code"))
+        check_reply(status, (data.get("error") or {}).get("code"))
         return data.get("data", {}).get("user", {}).get("display_name") or "Conta do TikTok"
 
     def connect(self, *, code: str, verifier: str, redirect_uri: str) -> list[Account]:

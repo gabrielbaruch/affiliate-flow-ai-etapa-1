@@ -4,6 +4,7 @@ import { formatDate, formatDateTime, formatNumber, formatPrice } from "@/lib/for
 import { SOURCE_LABELS } from "@/modules/analytics/types";
 import { KIND_LABELS, LICENSE_LABELS, ORIGIN_LABELS } from "@/modules/media/types";
 import { POST_STATUS } from "@/modules/posts/types";
+import { MODES, PUBLICATION_STATUS } from "@/modules/publishing/types";
 import { PLATFORM_LABELS } from "@/modules/products/types";
 
 type Value = string | string[] | boolean | null;
@@ -23,7 +24,9 @@ export type ChangeEvent = {
     | "metric_import"
     | "product_import"
     | "category"
-    | "connection";
+    | "connection"
+    | "publication"
+    | "integration";
   entity_label: string;
   product_id: string | null;
   action: "created" | "updated" | "deleted" | "restored" | "values_confirmed" | "revoked";
@@ -77,6 +80,9 @@ const TITLES: Record<string, string> = {
   "connection.updated": "Conta de rede social conectada de novo",
   "connection.revoked": "Acesso à rede social deixou de valer",
   "connection.deleted": "Conta de rede social desconectada",
+  "publication.created": "Publicação pedida",
+  "publication.updated": "Situação da publicação alterada",
+  "integration.updated": "Integração alterada",
 };
 
 const FIELDS: Record<string, string> = {
@@ -126,6 +132,14 @@ const FIELDS: Record<string, string> = {
   visible: "Visível",
   authorization_source: "Autorização",
   authorization_note: "Detalhes da autorização",
+  account: "Conta",
+  mode: "Forma de envio",
+  scheduled_for: "Agendada para",
+  permalink: "Endereço na rede",
+  publication_status: "Situação",
+  publishing_enabled: "Publicação por API",
+  scheduling_enabled: "Agendamento",
+  validated: "Conta validada",
 };
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {
@@ -135,6 +149,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   origin: ORIGIN_LABELS,
   license: LICENSE_LABELS,
   status: POST_STATUS,
+  publication_status: PUBLICATION_STATUS,
+  mode: MODES,
   // Eventos gravados na Etapa 2.
   authorization_source: {
     own: "Foto própria",
@@ -150,6 +166,7 @@ function show(field: string, value: Value): string {
   if (Array.isArray(value)) return value.join("; ");
   if (field === "price" || field === "commission") return formatPrice(value);
   if (field === "commission_percent") return `${formatNumber(value)}%`;
+  if (field === "scheduled_for") return formatDateTime(value);
   if (field === "license_expires_on" || field === "occurred_on") return formatDate(value);
   return VALUE_LABELS[field]?.[value] ?? value;
 }

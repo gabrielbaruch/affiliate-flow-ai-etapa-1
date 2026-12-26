@@ -3,6 +3,7 @@ import { requireAdmin } from "@/modules/auth/session";
 import { NetworkCard } from "@/modules/connections/network-card";
 import type { Network } from "@/modules/connections/types";
 import { AppShell } from "@/modules/shell/app-shell";
+import Link from "@/modules/shell/link";
 
 export default async function ConnectionsPage() {
   const admin = await requireAdmin();
@@ -15,8 +16,8 @@ export default async function ConnectionsPage() {
           senha, e o acesso recebido fica cifrado.
         </p>
         <p className="muted">
-          Conectar não publica nada. A publicação ainda não existe no sistema: por enquanto, use o
-          pacote de <strong>Publicações</strong>.
+          Conectar não publica nada. A publicação por API nasce desligada: você a liga e confirma
+          cada envio na <Link href="/central">Central</Link>.
         </p>
         {networks.map((network) => (
           <NetworkCard key={network.key} network={network} />

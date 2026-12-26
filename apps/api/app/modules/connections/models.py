@@ -40,6 +40,8 @@ class SocialConnection(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Quando o administrador viu na rede uma publicação feita por aqui. Libera o agendamento.
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OAuthAttempt(Base):

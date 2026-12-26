@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from app.core.config import get_settings
 from app.modules.connections import client
 from app.modules.connections.base import Account, Tokens, safe_code
-from app.modules.connections.client import AccessInvalidError, PlatformError
+from app.modules.connections.client import AccessInvalidError, PlatformError, RefusedError
 
 VERSION = "v27.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
@@ -26,14 +26,16 @@ def _moment(seconds: object) -> datetime | None:
     return datetime.fromtimestamp(int(seconds), UTC) if seconds else None
 
 
-def _call(method: str, path: str, params: dict[str, str]) -> dict:
-    status, data = client.request(method, f"{GRAPH}{path}", query=params)
+def call(method: str, path: str, params: dict[str, str]) -> dict:
+    # A legenda não cabe com folga em um endereço, por isso o POST vai no corpo.
+    place = "form" if method == "POST" else "query"
+    status, data = client.request(method, f"{GRAPH}{path}", **{place: params})
     if status == 200 and "error" not in data:
         return data
     error = data.get("error")
     code = error.get("code") if isinstance(error, dict) else None
     message = f"A Meta recusou o pedido (código {safe_code(code)})."
-    raise (AccessInvalidError if code == INVALID_TOKEN else PlatformError)(message)
+    raise (AccessInvalidError if code == INVALID_TOKEN else RefusedError)(message)
 
 
 class Instagram:
@@ -45,7 +47,6 @@ class Instagram:
         "pages_show_list": "Encontrar a Página do Facebook ligada à conta",
         "pages_read_engagement": "Ler os dados dessa Página",
     }
-    validated = False
 
     def missing_settings(self) -> list[str]:
         settings = get_settings()
@@ -55,7 +56,7 @@ class Instagram:
         }
         return [name for name, value in found.items() if not value]
 
-    def _signed(self, token: str) -> dict[str, str]:
+    def signed(self, token: str) -> dict[str, str]:
         """A prova mostra que o pedido vem de quem tem a chave do aplicativo."""
         secret = get_settings().meta_app_secret.get_secret_value().encode()
         proof = hmac.new(secret, token.encode(), hashlib.sha256).hexdigest()
@@ -88,21 +89,21 @@ class Instagram:
             "client_id": settings.meta_app_id,
             "client_secret": settings.meta_app_secret.get_secret_value(),
         }
-        short = _call(
+        short = call(
             "GET", "/oauth/access_token", app | {"redirect_uri": redirect_uri, "code": code}
         )
         # Só o acesso longo da pessoa gera um acesso de Página sem prazo curto.
-        long = _call(
+        long = call(
             "GET",
             "/oauth/access_token",
             app | {"grant_type": "fb_exchange_token", "fb_exchange_token": short["access_token"]},
         )
-        signed = self._signed(long["access_token"])
-        person = _call("GET", "/me", signed | {"fields": "id"})
-        pages = _call(
+        proof = self.signed(long["access_token"])
+        person = call("GET", "/me", proof | {"fields": "id"})
+        pages = call(
             "GET",
             "/me/accounts",
-            signed
+            proof
             | {"fields": "access_token,instagram_business_account{id,username}", "limit": "100"},
         )
         accounts = []
@@ -123,7 +124,7 @@ class Instagram:
 
     def _read(self, token: str) -> Tokens:
         try:
-            data = _call(
+            data = call(
                 "GET", "/debug_token", {"input_token": token, "access_token": self._app_token()}
             )["data"]
         except AccessInvalidError as exc:
@@ -141,8 +142,8 @@ class Instagram:
 
     def inspect(self, external_id: str, tokens: Tokens) -> tuple[str, Tokens]:
         current = self._read(tokens.access)
-        profile = _call(
-            "GET", f"/{external_id}", self._signed(tokens.access) | {"fields": "username"}
+        profile = call(
+            "GET", f"/{external_id}", self.signed(tokens.access) | {"fields": "username"}
         )
         return f"@{profile['username']}" if profile.get("username") else external_id, current
 
@@ -150,4 +151,4 @@ class Instagram:
         raise AccessInvalidError("O Instagram pede um novo login.")
 
     def revoke(self, grantor_id: str, tokens: Tokens) -> None:
-        _call("DELETE", f"/{grantor_id}/permissions", {"access_token": self._app_token()})
+        call("DELETE", f"/{grantor_id}/permissions", {"access_token": self._app_token()})

@@ -45,7 +45,7 @@ def redirect_uri(key: str) -> str:
     return f"{get_settings().origin_list[0]}/api/v1/connections/{key}/callback"
 
 
-def _unavailable_reason(network: Network) -> str | None:
+def unavailable_reason(network: Network) -> str | None:
     if missing := network.missing_settings():
         return f"Falta cadastrar o aplicativo da rede ({', '.join(missing)})."
     if not vault.key_is_valid():
@@ -60,7 +60,7 @@ def _missing(network: Network, connection: SocialConnection) -> list[str]:
     return [label for scope, label in network.scopes.items() if scope not in connection.scopes]
 
 
-def _state(network: Network, connection: SocialConnection) -> str:
+def connection_state(network: Network, connection: SocialConnection) -> str:
     now = datetime.now(UTC)
     if connection.status == "revoked":
         return "revoked"
@@ -78,10 +78,11 @@ def connection_out(connection: SocialConnection) -> dict:
     return {
         "id": connection.id,
         "name": connection.name,
-        "state": _state(network, connection),
+        "state": connection_state(network, connection),
         "expires_at": connection.expires_at,
         "connected_at": connection.connected_at,
         "checked_at": connection.checked_at,
+        "validated_at": connection.validated_at,
         "missing_permissions": _missing(network, connection),
     }
 
@@ -105,8 +106,8 @@ def overview(db: Session) -> list[dict]:
                 "key": network.key,
                 "label": network.label,
                 "permissions": list(network.scopes.values()),
-                "validated": network.validated,
-                "unavailable_reason": _unavailable_reason(network),
+                "validated": any(c.validated_at for c in connections if c.network == network.key),
+                "unavailable_reason": unavailable_reason(network),
                 "redirect_uri": redirect_uri(network.key),
                 "last_attempt": attempt,
                 "connections": [connection_out(c) for c in connections if c.network == network.key],
@@ -121,7 +122,7 @@ def overview(db: Session) -> list[dict]:
 def start(db: Session, admin: AdminUser, key: str, *, portfolio: bool) -> tuple[str, str]:
     """Devolve o endereço do login da rede e a marca a guardar neste navegador."""
     network = network_of(key)
-    if reason := _unavailable_reason(network):
+    if reason := unavailable_reason(network):
         raise ConflictError(reason)
     now = datetime.now(UTC)
     db.execute(
@@ -297,19 +298,40 @@ def _renew(db: Session, connection: SocialConnection, tokens: Tokens) -> Tokens:
     return tokens
 
 
+def _needs_renewal(tokens: Tokens) -> bool:
+    limit = tokens.access_expires_at
+    return limit is not None and limit <= datetime.now(UTC) + RENEW_MARGIN
+
+
+def access(db: Session, connection_id: uuid.UUID) -> tuple[str, Tokens]:
+    """Conta e acesso prontos para uso, renovado quando preciso. Solta a trava antes de voltar."""
+    connection = _locked(db, connection_id)
+    if connection.status != "active":
+        raise AccessInvalidError("A conta não está mais conectada.")
+    if reason := unavailable_reason(NETWORKS[connection.network]):
+        raise PlatformError(reason)
+    try:
+        tokens = _open(connection)
+    except vault.VaultError as exc:
+        raise PlatformError(UNREADABLE) from exc
+    external_id = connection.external_id
+    if tokens.refresh and _needs_renewal(tokens):
+        tokens = _renew(db, connection, tokens)
+    db.commit()
+    return external_id, tokens
+
+
 def check(db: Session, admin: AdminUser, connection_id: uuid.UUID) -> SocialConnection:
     """Pergunta à rede se o acesso ainda vale, renovando quando ela permite."""
     connection = _locked(db, connection_id)
     network = NETWORKS[connection.network]
     if connection.status == "revoked":
         raise ConflictError("Este acesso não vale mais. Conecte a conta de novo.")
-    if reason := _unavailable_reason(network):
+    if reason := unavailable_reason(network):
         raise ConflictError(reason)
     try:
         tokens = _open(connection)
-        due = tokens.access_expires_at and tokens.access_expires_at <= (
-            datetime.now(UTC) + RENEW_MARGIN
-        )
+        due = _needs_renewal(tokens)
         if due and tokens.refresh:
             tokens = _renew(db, connection, tokens)
             connection = _locked(db, connection_id)
@@ -371,6 +393,7 @@ def disconnect(db: Session, admin: AdminUser, connection_id: uuid.UUID) -> dict:
                 f" Remova o aplicativo também nas configurações da sua conta ({network.label})."
             )
     _erase(connection, "disconnected")
+    connection.validated_at = None
     _record(db, admin, connection, Action.DELETED)
     db.commit()
     return {"revoked": revoked, "message": message}

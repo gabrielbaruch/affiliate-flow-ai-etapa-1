@@ -4,7 +4,7 @@
 
 Em **Publicações > Preparar publicação**, escolha o produto. O sistema cria um rascunho para cada rede com o MP4 final, a legenda e as hashtags de um conteúdo salvo e o link de afiliado. Cada rascunho é independente.
 
-**O sistema não publica, não agenda e não envia nada às redes.** Ele prepara os arquivos, e a publicação é feita por você.
+Esta tela só prepara e aprova: **nada é enviado às redes por aqui.** Depois de aprovar, publique à mão com o pacote ou pela [Central](etapa-9f-publicacao.md), que nasce desligada e pede a sua confirmação.
 
 ### Aprovação
 

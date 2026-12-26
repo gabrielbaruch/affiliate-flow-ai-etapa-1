@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.modules.auth.dependencies import require_admin
 from app.modules.health.service import readiness
+from app.modules.publishing.base import is_alive
 from app.worker.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -21,4 +22,5 @@ def _check_worker() -> str:
 @router.get("/status")
 def system_status() -> dict[str, dict[str, str]]:
     """Visão completa para o painel, incluindo o worker. Exige login."""
-    return {"checks": {**readiness(), "worker": _check_worker()}}
+    publisher = "ok" if is_alive() else "error"
+    return {"checks": {**readiness(), "worker": _check_worker(), "publisher": publisher}}

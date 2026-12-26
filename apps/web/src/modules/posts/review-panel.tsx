@@ -6,6 +6,7 @@ import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
 import { CopyButton } from "@/modules/content/copy-button";
+import Link from "@/modules/shell/link";
 
 import { exportUrl, POST_STATUS, type Post, type ReviewAction } from "./types";
 
@@ -114,10 +115,15 @@ export function ReviewPanel({ post, unsaved }: { post: Post; unsaved: boolean })
         {post.status === "approved" && (
           <>
             <p className="hint">
-              O pacote traz vídeo, legenda, link e instruções. A publicação é feita por você: o
-              sistema não envia nada às redes.
+              Baixe o pacote para publicar à mão, ou siga para a tela de publicação, que mostra a
+              conta e pede a sua confirmação.
             </p>
             <div className="row-actions">
+              {!incomplete && !unsaved && (
+                <Link className="button" href={`/central/publicar/${post.id}`}>
+                  Publicar
+                </Link>
+              )}
               {!incomplete && !unsaved && (
                 <a className="button" href={exportUrl([post.id])}>
                   Baixar pacote (ZIP)

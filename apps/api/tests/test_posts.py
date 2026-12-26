@@ -417,7 +417,7 @@ def test_drafts_require_login_and_known_origin(api, new_client, ready):
     assert api.delete(f"{URL}/{post['id']}", headers=evil).status_code == 403
 
 
-def test_there_is_no_way_to_publish_or_schedule():
+def test_drafts_themselves_have_no_way_to_publish():
     from app.main import app
 
     paths = [path for path in app.openapi()["paths"] if "post-drafts" in path]

@@ -63,8 +63,8 @@ export function NetworkCard({ network }: { network: Network }) {
       {off && <p className="notice">Desligado. {network.unavailable_reason}</p>}
       {!off && !network.validated && (
         <p className="notice">
-          Não validado: esta conexão foi testada só com uma rede simulada. O primeiro login real é o
-          teste.
+          Não validado: falta você publicar uma vez pela Central e confirmar que viu o resultado na
+          rede.
         </p>
       )}
       {network.connections.length === 0 && <p className="muted">Nenhuma conta conectada.</p>}

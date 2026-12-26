@@ -5,6 +5,7 @@ const LABELS: Record<string, string> = {
   migrations: "Migrações",
   redis: "Redis",
   worker: "Worker de tarefas",
+  publisher: "Publicador",
 };
 
 export async function StatusList() {

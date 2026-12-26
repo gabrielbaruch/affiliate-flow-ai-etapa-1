@@ -1,6 +1,6 @@
 # Etapa 9D: conexões oficiais com Instagram e TikTok
 
-**Situação: pronta e testada com redes simuladas. Nunca foi usada com uma conta real.** O painel mostra "Não validado" até isso acontecer. Conectar não publica nada: a publicação é da Etapa 9F.
+**Situação: pronta e testada com redes simuladas. Nunca foi usada com uma conta real.** O painel mostra "Não validado" até isso acontecer. Conectar não publica nada: isso é feito na [Central](etapa-9f-publicacao.md), com a sua confirmação.
 
 ## O que o sistema faz
 
@@ -50,7 +50,7 @@ Depois abra **Conexões** no painel e use "Conectar". Se mudou a porta do painel
 | Vazamento do banco ou da cópia de segurança | Acessos cifrados (AES-256-GCM). A chave, `CONNECTIONS_KEY`, fica só no `.env` |
 | Alguém forjar a volta do login | Código de uso único, válido por 10 minutos e só no navegador que começou; PKCE na TikTok |
 | Segredos em registros | O log guarda o caminho sem os códigos; respostas das redes não são registradas |
-| Acesso a outros endereços | A API fala com as redes por um serviço próprio, `saida`, que só aceita `graph.facebook.com` e `open.tiktokapis.com`. Ele não vê o conteúdo. No computador, a rede do Docker ainda permitiria outra saída à API; na produção, não |
+| Acesso a outros endereços | A API fala com as redes por um serviço próprio, `saida`, que só aceita `graph.facebook.com`, `rupload.facebook.com` e endereços de `tiktokapis.com`. Ele não vê o conteúdo. No computador, a rede do Docker ainda permitiria outra saída à API; na produção, não |
 | Permissão demais | Pede só o necessário. `business_management` entra apenas se você marcar a opção do portfólio |
 
 A sessão do painel não mudou. A volta do login é a única rota nova sem sessão.
@@ -77,7 +77,7 @@ Pesquisa de dezembro de 2026. As páginas oficiais não abriram daqui; os pontos
 - Se a Meta aceita `http://localhost`: só fontes de terceiros dizem que sim, em modo de desenvolvimento.
 - Se a sua Página exige a permissão do portfólio empresarial. Desenvolvedores relatam que sim, quando ela pertence a um.
 - Se `video.upload` funciona no Sandbox sem revisão.
-- Com que tipo de acesso a publicação da 9F funciona: as páginas da Meta divergem entre acesso de Página e de pessoa. Hoje guardamos o de Página.
+- Com que tipo de acesso a publicação funciona: as páginas da Meta divergem entre acesso de Página e de pessoa. Hoje guardamos o de Página.
 
 ## Banco: migração 0010
 

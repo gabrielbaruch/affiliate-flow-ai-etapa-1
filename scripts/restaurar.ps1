@@ -32,7 +32,7 @@ try {
         Invoke-Database 'preparar'
         Invoke-Archive $password @('preparar-videos', $file.Name)
         Write-Host '2/4 Parando o sistema'
-        docker compose stop web api worker
+        docker compose stop web api worker publicador
         if ($LASTEXITCODE -ne 0) { throw 'parada' }
         Write-Host '3/4 Trocando os dados'
         Invoke-Database 'trocar'

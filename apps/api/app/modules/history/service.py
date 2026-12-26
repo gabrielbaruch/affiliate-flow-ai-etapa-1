@@ -25,6 +25,8 @@ class EntityType(StrEnum):
     PRODUCT_IMPORT = "product_import"
     CATEGORY = "category"
     CONNECTION = "connection"
+    PUBLICATION = "publication"
+    INTEGRATION = "integration"
 
 
 class Action(StrEnum):

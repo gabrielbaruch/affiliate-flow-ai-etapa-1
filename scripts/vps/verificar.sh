@@ -27,14 +27,14 @@ trusted() { request ${CURL_CA:+--cacert "$CURL_CA"} -o /dev/null "$base/healthz"
 
 services_ok() {
   local service state
-  for service in postgres redis api worker web nginx; do
+  for service in postgres redis api worker publicador web nginx; do
     state=$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q "$service")") || return 1
     [ "$state" = healthy ] || return 1
   done
 }
 only_nginx_publishes() {
   local service container
-  for service in postgres redis api worker web; do
+  for service in postgres redis api worker publicador web; do
     container=$(compose ps -q "$service")
     if [ -n "$container" ] && [ -n "$(docker port "$container")" ]; then return 1; fi
   done

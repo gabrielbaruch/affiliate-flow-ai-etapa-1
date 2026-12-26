@@ -1,4 +1,4 @@
-"""O que muda entre as redes. Nada aqui se conecta a elas: a publicação é sempre manual.
+"""O que muda entre as redes. Nada aqui se conecta a elas: isso fica em app/modules/publishing.
 
 Os limites não vêm de uma API e as redes os alteram sem aviso. O de texto é o menor valor
 aceito pelas duas; o de hashtags é só uma recomendação.

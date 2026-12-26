@@ -148,4 +148,6 @@ Nunca use `docker compose down -v`: o `-v` apaga os dados. Para voltar à versã
 
 **Vídeo com falha**: o motivo aparece em Vídeos, "Tarefas e falhas". Mais detalhes em `docker compose logs worker`.
 
+**"O publicador está parado" na Central**: rode `docker compose up -d --wait`. O motivo aparece em `docker compose logs publicador`.
+
 **Um serviço não fica saudável**: veja o motivo com `docker compose logs migrate api worker web`.

@@ -7,6 +7,7 @@ navegador ──> web (Next.js :3000) ──/api──> api (FastAPI :8000) ─�
                                                │                        │
                                                ├── volume video_files <─┘
                                                └──> voz (Piper :8001), também usada pelo worker
+                publicador ──> PostgreSQL (fila) ──┐
                                                └──> saida (:8002) ──> só Meta e TikTok
 ```
 
@@ -63,6 +64,17 @@ O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lo
 - A volta do login chega de outro site, sem a sessão. A tentativa aberta e um cookie próprio, `SameSite=Lax`, provam a origem; a resposta é uma página que recarrega o painel, já com a sessão.
 - Renovação e verificação travam a linha: duas ao mesmo tempo não gastam o mesmo acesso.
 - Detalhes em [etapa-9d-conexoes.md](etapa-9d-conexoes.md).
+
+## Publicação por API
+
+- `app/modules/publishing` separa quem pede de quem envia. `service.py` (API) grava o pedido confirmado; `engine.py` roda só no serviço `publicador` (`app/publisher.py`) e o executa.
+- A fila é a tabela `publications`, não o Redis: uma mensagem entregue duas vezes seria uma publicação repetida. Cada passo é gravado antes do seguinte, com mudança condicionada à situação anterior.
+- Depois do passo que publica, nada é reenviado. Sem resposta, a situação é `uncertain`: só há consultas, até a rede ou o administrador decidir.
+- Dois índices únicos parciais impedem repetir o mesmo rascunho ou o mesmo vídeo em uma conta.
+- `instagram.py` e `tiktok.py` seguem o contrato de `base.py`. No TikTok, o fim do envio já conclui; no Instagram, há um passo separado para publicar, e tudo é conferido de novo antes dele.
+- `publication_events` guarda cada passo e só aceita inclusão.
+- `app/modules/overview` conta os números do painel, separados por origem.
+- Detalhes em [etapa-9f-publicacao.md](etapa-9f-publicacao.md).
 
 ## Publicações e página pública
 

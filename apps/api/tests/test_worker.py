@@ -30,7 +30,13 @@ def test_task_travels_through_redis_and_changes_database(worker, new_client, adm
 def test_system_status_reports_worker_down(client, admin, login):
     login(client)
     checks = client.get("/api/v1/system/status").json()["checks"]
-    assert checks == {"database": "ok", "migrations": "ok", "redis": "ok", "worker": "error"}
+    assert checks == {
+        "database": "ok",
+        "migrations": "ok",
+        "redis": "ok",
+        "worker": "error",
+        "publisher": "error",
+    }
 
 
 def test_system_status_reports_worker_up(worker, client, admin, login):

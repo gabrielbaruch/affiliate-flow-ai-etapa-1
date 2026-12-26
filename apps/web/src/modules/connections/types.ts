@@ -13,6 +13,7 @@ export type Connection = {
   expires_at: string | null;
   connected_at: string;
   checked_at: string;
+  validated_at: string | null;
   missing_permissions: string[];
 };
 

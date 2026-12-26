@@ -58,7 +58,7 @@ excess=$(psql_admin -d affiliate_flow_novo -c "SELECT has_table_privilege('affil
 psql_admin -d affiliate_flow_novo -c 'TRUNCATE admin_sessions'
 
 info "Trocando os dados"
-compose stop nginx web api worker
+compose stop nginx web api worker publicador
 psql_admin -d postgres -c 'DROP DATABASE IF EXISTS affiliate_flow_anterior WITH (FORCE)'
 psql_admin -d postgres --single-transaction \
   -c 'ALTER DATABASE affiliate_flow RENAME TO affiliate_flow_anterior' \

@@ -12,6 +12,11 @@ from app import gateway
     [
         (b"CONNECT graph.facebook.com:443 HTTP/1.1", True),
         (b"CONNECT OPEN.tiktokapis.com:443 HTTP/1.1", True),
+        (b"CONNECT rupload.facebook.com:443 HTTP/1.1", True),
+        (b"CONNECT open-upload.tiktokapis.com:443 HTTP/1.1", True),
+        (b"CONNECT upload.us.tiktokapis.com:443 HTTP/1.1", True),
+        (b"CONNECT eviltiktokapis.com:443 HTTP/1.1", False),
+        (b"CONNECT open.tiktokapis.com:22 HTTP/1.1", False),
         (b"CONNECT graph.facebook.com:80 HTTP/1.1", False),
         (b"CONNECT graph.facebook.com.evil.example:443 HTTP/1.1", False),
         (b"CONNECT evil.example:443 HTTP/1.1", False),
@@ -36,7 +41,7 @@ def test_carries_bytes_both_ways_and_refuses_the_rest(monkeypatch):
 
         far = await asyncio.start_server(echo, "127.0.0.1", 0)
         port = far.sockets[0].getsockname()[1]
-        monkeypatch.setattr(gateway, "ALLOWED", {("127.0.0.1", port), ("127.0.0.1", 9)})
+        monkeypatch.setattr(gateway, "is_allowed", lambda host, _: host == "127.0.0.1")
         near = await gateway.serve("127.0.0.1", 0)
         address = near.sockets[0].getsockname()
 

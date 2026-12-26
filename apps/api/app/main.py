@@ -20,8 +20,10 @@ from app.modules.imports.router import router as imports_router
 from app.modules.landing.router import public_router as public_landing_router
 from app.modules.landing.router import router as landing_router
 from app.modules.media.router import router as media_router
+from app.modules.overview.router import router as overview_router
 from app.modules.posts.router import router as posts_router
 from app.modules.products.router import router as products_router
+from app.modules.publishing.router import router as publishing_router
 from app.modules.studio.router import router as studio_router
 from app.modules.system.router import router as system_router
 from app.modules.video.router import router as video_router
@@ -58,6 +60,8 @@ def create_app() -> FastAPI:
         video_router,
         studio_router,
         posts_router,
+        publishing_router,
+        overview_router,
         landing_router,
         public_landing_router,
         analytics_router,

@@ -31,8 +31,6 @@ class Network(Protocol):
     label: str
     # Permissão técnica e o que ela quer dizer.
     scopes: dict[str, str]
-    # Vira True depois de um teste com conta real, autorizado pelo administrador.
-    validated: bool
 
     def missing_settings(self) -> list[str]: ...
 

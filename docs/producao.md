@@ -232,6 +232,7 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image
 | web | `/healthz` |
 | api | `/api/v1/health/ready`: banco, migrações e Redis |
 | worker | responde ao `ping` do Celery |
+| publicador | deu sinal de vida nos últimos 4 minutos |
 | postgres, redis | aceitam conexões |
 
 O Docker reinicia o serviço que **encerra**, não o que apenas fica "unhealthy". Para ser avisado de uma queda, cadastre `https://SEU_DOMINIO/api/v1/health/ready` em um monitor externo de sua escolha; o endereço não mostra dados.

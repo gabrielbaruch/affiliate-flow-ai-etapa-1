@@ -12,7 +12,7 @@ from app.modules.video.models import VideoJob
 
 
 class PostDraft(Base):
-    """Rascunho para publicação manual. O sistema não publica, agenda nem envia."""
+    """O que será publicado, à mão ou por app/modules/publishing, depois de aprovado."""
 
     __tablename__ = "post_drafts"
     __table_args__ = (

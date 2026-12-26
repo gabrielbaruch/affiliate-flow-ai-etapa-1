@@ -277,7 +277,7 @@ def create_posts(db: Session, actor: AdminUser, data: PostCreate) -> list[uuid.U
     return created
 
 
-def _lock(db: Session, post_id: uuid.UUID, *, deleted: bool = False) -> PostDraft:
+def lock_post(db: Session, post_id: uuid.UUID, *, deleted: bool = False) -> PostDraft:
     product_id = db.scalar(select(PostDraft.product_id).where(PostDraft.id == post_id))
     if product_id is None:
         raise NotFoundError("Rascunho não encontrado.")
@@ -304,7 +304,7 @@ def _back_to_draft(post: PostDraft) -> None:
 
 
 def update_post(db: Session, actor: AdminUser, post_id: uuid.UUID, data: PostUpdate) -> None:
-    post = _lock(db, post_id)
+    post = lock_post(db, post_id)
     _check_revision(post, data.base_revision)
     _check_references(db, post.product_id, data.video_job_id, data.link_id)
     product = db.scalar(
@@ -340,7 +340,7 @@ def update_post(db: Session, actor: AdminUser, post_id: uuid.UUID, data: PostUpd
 
 
 def review_post(db: Session, actor: AdminUser, post_id: uuid.UUID, data: ReviewRequest) -> None:
-    post = _lock(db, post_id)
+    post = lock_post(db, post_id)
     _check_revision(post, data.base_revision)
     allowed, target = TRANSITIONS[data.action]
     if post.status not in allowed:
@@ -371,14 +371,14 @@ def review_post(db: Session, actor: AdminUser, post_id: uuid.UUID, data: ReviewR
 
 
 def delete_post(db: Session, actor: AdminUser, post_id: uuid.UUID) -> None:
-    post = _lock(db, post_id)
+    post = lock_post(db, post_id)
     post.deleted_at = datetime.now(UTC)
     _record(db, actor, post, Action.DELETED)
     db.commit()
 
 
 def restore_post(db: Session, actor: AdminUser, post_id: uuid.UUID) -> None:
-    post = _lock(db, post_id, deleted=True)
+    post = lock_post(db, post_id, deleted=True)
     post.deleted_at = None
     _record(db, actor, post, Action.RESTORED)
     db.commit()

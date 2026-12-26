@@ -25,6 +25,7 @@ class ConnectionOut(BaseModel):
     expires_at: datetime | None
     connected_at: datetime
     checked_at: datetime
+    validated_at: datetime | None
     missing_permissions: list[str]
 
 

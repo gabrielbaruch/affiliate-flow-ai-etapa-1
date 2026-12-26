@@ -9,12 +9,18 @@ import contextlib
 import logging
 
 logger = logging.getLogger("saida")
-ALLOWED = {("graph.facebook.com", 443), ("open.tiktokapis.com", 443)}
+HOSTS = {"graph.facebook.com", "rupload.facebook.com"}
+# A TikTok escolhe o servidor de envio a cada vídeo, sempre dentro do domínio dela.
+DOMAIN = ".tiktokapis.com"
 PORT = 8002
 MAX_HEADER_BYTES = 8 * 1024
 HANDSHAKE_SECONDS = 15
-MAX_SECONDS = 300
+MAX_SECONDS = 3600
 MAX_CONNECTIONS = 20
+
+
+def is_allowed(host: str, port: int) -> bool:
+    return port == 443 and (host in HOSTS or host.endswith(DOMAIN))
 
 
 def target_of(line: bytes) -> tuple[str, int] | None:
@@ -24,7 +30,7 @@ def target_of(line: bytes) -> tuple[str, int] | None:
         return None
     host, _, port = parts[1].rpartition(":")
     target = (host.lower(), int(port)) if port.isascii() and port.isdigit() else None
-    return target if target in ALLOWED else None
+    return target if target and is_allowed(*target) else None
 
 
 async def _copy(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:

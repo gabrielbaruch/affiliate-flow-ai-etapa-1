@@ -38,6 +38,17 @@ x-api-env: &api-env
   LOGIN_MAX_ATTEMPTS_PER_IP: ${LOGIN_MAX_ATTEMPTS_PER_IP:-20}
   LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-900}
 
+# Conexões com redes sociais: só a API e o publicador recebem. Sem os dados, ficam desligadas.
+x-social-env: &social-env
+  EGRESS_PROXY: http://saida:8002
+  CONNECTIONS_KEY: ${CONNECTIONS_KEY:-}
+  META_APP_ID: ${META_APP_ID:-}
+  META_APP_SECRET: ${META_APP_SECRET:-}
+  META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
+  TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
+  TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+  TIKTOK_DIRECT_POST: ${TIKTOK_DIRECT_POST:-false}
+
 services:
   nginx:
     <<: *hardening
@@ -102,15 +113,7 @@ services:
       - --no-access-log
       - --timeout-graceful-shutdown=20
     environment:
-      <<: *api-env
-      # Conexões com redes sociais: só a API recebe. Sem os dados, ficam desligadas.
-      EGRESS_PROXY: http://saida:8002
-      CONNECTIONS_KEY: ${CONNECTIONS_KEY:-}
-      META_APP_ID: ${META_APP_ID:-}
-      META_APP_SECRET: ${META_APP_SECRET:-}
-      META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
-      TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
-      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+      <<: [*api-env, *social-env]
     # Arquivos enviados passam por /tmp antes de irem para o banco.
     tmpfs: ["/tmp:size=512m"]
     volumes:
@@ -157,7 +160,31 @@ services:
     cpus: ${WORKER_CPUS:-1.5}
     networks: [data, voz]
 
-  # Porta de saída da API: só alcança os endereços da Meta e da TikTok. Não recebe segredos.
+  # Envia às redes o que o administrador confirmou, um pedido por vez. A fila é o banco.
+  publicador:
+    <<: [*hardening, *api-image]
+    command: ["python", "-m", "app.publisher"]
+    environment:
+      <<: [*api-env, *social-env]
+    tmpfs: ["/tmp"]
+    volumes:
+      - video_files:/srv/videos:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      # O publicador marca este arquivo a cada passo.
+      test: ["CMD-SHELL", "find /tmp/publicador-vivo -mmin -4 | grep -q ."]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    stop_grace_period: 60s
+    mem_limit: 256m
+    networks: [data, saida]
+
+  # Porta de saída para as redes: só alcança os endereços da Meta e da TikTok. Não recebe segredos.
   saida:
     <<: [*hardening, *api-image]
     command: ["python", "-m", "app.gateway"]

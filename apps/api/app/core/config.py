@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     meta_login_config_id: str = ""
     tiktok_client_key: str = ""
     tiktok_client_secret: SecretStr = SecretStr("")
+    # Só depois de a TikTok aprovar o aplicativo: pede a permissão de publicação direta.
+    tiktok_direct_post: bool = False
     # Porta de saída para as redes (app/gateway.py). Vazio usa a conexão direta.
     egress_proxy: str = ""
 

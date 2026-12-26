@@ -35,19 +35,44 @@ class FakeNetworks:
         self.refresh_valid = True
         self.expires_in = 86400
         self.revoked: list[str] = []
+        # Publicação: o que a rede recebeu e como responde.
+        self.received: dict[str, bytes] = {}
+        self.fail_on: dict[str, tuple[int, bytes]] = {}
+        self.fail_after: set[str] = set()
+        self.container_status = "FINISHED"
+        self.quota = (0, 100)
+        self.published: list[str] = []
+        self.drafts: list[dict] = []
+        self.tiktok_status: dict = {"status": "SEND_TO_USER_INBOX"}
+        self.privacy = ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"]
+        self.ranges: list[str] = []
+        self.on_upload = lambda: None
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
             def _answer(self) -> None:
                 size = int(self.headers.get("Content-Length") or 0)
                 parts = urlsplit(self.path)
-                fields = dict(parse_qsl(parts.query)) | dict(
-                    parse_qsl(self.rfile.read(size).decode())
-                )
+                raw_body = self.rfile.read(size)
+                fields = dict(parse_qsl(parts.query))
+                kind = self.headers.get("Content-Type") or ""
+                if "json" in kind:
+                    fields |= json.loads(raw_body)
+                elif parts.path.startswith(("/rupload/", "/envio/")):
+                    fields |= {"arquivo": raw_body, "cabecalhos": dict(self.headers)}
+                else:
+                    fields |= dict(parse_qsl(raw_body.decode()))
                 fields["bearer"] = (self.headers.get("Authorization") or "").removeprefix("Bearer ")
                 fake.requests.append((self.command, parts.path, fields))
                 time.sleep(fake.delay)
-                status, body = fake.failure or fake.route(self.command, parts.path, fields)
+                broken = next((fake.fail_on[k] for k in fake.fail_on if k in parts.path), None)
+                after = any(k in parts.path for k in fake.fail_after)
+                if fake.failure or (broken and not after):
+                    status, body = fake.failure or broken
+                else:
+                    status, body = fake.route(self.command, parts.path, fields)
+                    # O pedido deu certo lá, mas a resposta se perde no caminho.
+                    status, body = broken if after and broken else (status, body)
                 raw = body if isinstance(body, bytes) else json.dumps(body).encode()
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(raw)))
@@ -56,7 +81,7 @@ class FakeNetworks:
                 self.end_headers()
                 self.wfile.write(raw)
 
-            do_GET = do_POST = do_DELETE = _answer
+            do_GET = do_POST = do_PUT = do_DELETE = _answer
 
             def log_message(self, *args) -> None:
                 pass
@@ -75,6 +100,19 @@ class FakeNetworks:
     def route(self, method: str, path: str, data: dict) -> tuple[int, object]:
         if path.startswith("/graph"):
             return self.meta(method, path.removeprefix("/graph"), data)
+        if path.startswith("/rupload/"):
+            assert data["cabecalhos"]["Authorization"].startswith("OAuth pagina-")
+            assert int(data["cabecalhos"]["File_Size"]) == len(data["arquivo"])
+            self.received[path.rsplit("/", 1)[-1]] = data["arquivo"]
+            self.on_upload()
+            return 200, {"success": True}
+        if path.startswith("/envio/"):
+            assert "Authorization" not in data["cabecalhos"]
+            self.ranges.append(data["cabecalhos"]["Content-Range"])
+            key = path.rsplit("/", 1)[-1]
+            self.received[key] = self.received.get(key, b"") + data["arquivo"]
+            self.on_upload()
+            return 201, b""
         return self.tiktok(path, data)
 
     # --- Meta ---
@@ -121,6 +159,20 @@ class FakeNetworks:
                     {"access_token": f"pagina-{name}", "instagram_business_account": account}
                 )
             return 200, {"data": pages}
+        if path.endswith("/content_publishing_limit"):
+            used, total = self.quota
+            return 200, {"data": [{"quota_usage": used, "config": {"quota_total": total}}]}
+        if path.endswith("/media"):
+            self.drafts.append(data)
+            return 200, {"id": f"item{len(self.drafts)}"}
+        if path.endswith("/media_publish"):
+            self.published.append(data["creation_id"])
+            self.container_status = "PUBLISHED"
+            return 200, {"id": "media1"}
+        if path == "/media1":
+            return 200, {"permalink": "https://www.instagram.com/reel/abc/"}
+        if path.startswith("/item"):
+            return 200, {"status_code": self.container_status, "status": "x 2207026 y"}
         name = dict(self.pages)[path.strip("/")]
         return 200, {"username": name, "id": path.strip("/")}
 
@@ -134,6 +186,9 @@ class FakeNetworks:
                 "data": {"user": {"open_id": "abc", "display_name": "Loja Teste"}},
                 "error": {"code": "ok", "message": ""},
             }
+        if path.startswith("/v2/post/publish/"):
+            assert data["bearer"] == f"acesso-{self.generation}"
+            return 200, {"data": self.posting(path, data), "error": {"code": "ok"}}
         if data.get("client_secret") != TIKTOK_SECRET:
             return 401, {"error": "invalid_client", "error_description": "x"}
         if path == "/v2/oauth/revoke/":
@@ -159,3 +214,19 @@ class FakeNetworks:
             "scope": self.tiktok_scopes,
             "token_type": "Bearer",
         }
+
+    def posting(self, path: str, data: dict) -> dict:
+        if "creator_info" in path:
+            return {
+                "creator_nickname": "Loja Teste",
+                "privacy_level_options": self.privacy,
+                "comment_disabled": False,
+                "duet_disabled": True,
+                "stitch_disabled": False,
+                "max_video_post_duration_sec": 300,
+            }
+        if "status/fetch" in path:
+            return self.tiktok_status
+        self.drafts.append(data | {"caminho": path})
+        key = f"envio{len(self.drafts)}"
+        return {"publish_id": key, "upload_url": f"{self.url}/envio/{key}"}

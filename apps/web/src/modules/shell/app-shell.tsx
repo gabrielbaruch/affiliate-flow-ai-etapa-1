@@ -5,10 +5,12 @@ import { LogoutButton } from "@/modules/auth/logout-button";
 import type { Admin } from "@/modules/auth/session";
 
 const SECTIONS = [
+  ["/painel", "Painel"],
   ["/produtos", "Produtos"],
   ["/conteudos", "Conteúdos"],
   ["/videos", "Vídeos"],
   ["/publicacoes", "Publicações"],
+  ["/central", "Central"],
   ["/pagina", "Página pública"],
   ["/resultados", "Resultados"],
   ["/midia", "Mídia"],
