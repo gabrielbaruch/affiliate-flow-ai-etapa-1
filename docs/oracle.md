@@ -49,7 +49,23 @@ No painel da Oracle, abra o menu e vá em **Compute > Instances > Create instanc
 
 Confira se aparece **Always Free-eligible** antes de criar. Anote o **Public IP address**.
 
+### Se faltar vaga
+
+O `scripts/oracle/criar-servidor.sh` repete o pedido até conseguir, com as ferramentas oficiais da Oracle e dentro da sua conta. Ele cria uma rede própria, já com as portas do passo 4 liberadas, tenta 2 OCPU e depois 1 em cada **Availability domain**, espera 5 minutos e recomeça, por até 10 horas. Cria um único servidor e para. Também para se o disco fosse passar de 200 GB ou se já houver outro servidor A1.
+
+1. No painel, abra o **Cloud Shell** (ícone de terminal, no alto, à direita).
+2. No menu do Cloud Shell, use **Upload** para enviar `criar-servidor.sh` e `oracle.pub`. **Nunca envie o arquivo `oracle`**, sem `.pub`.
+3. Rode:
+
+   ```bash
+   bash criar-servidor.sh
+   ```
+
+Deixe a aba aberta e o computador ligado. O Cloud Shell é gratuito, mas [encerra depois de 60 minutos sem uso](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/cloudshellintro.htm): se fechar, rode de novo, que nada fica duplicado. Testado só com uma Oracle simulada.
+
 ## 4. Liberar o site no painel
+
+Se o servidor foi criado pelo script acima, pule este passo.
 
 Na página do servidor, abra a sub-rede (**Subnet**), depois a **Security List** e escolha **Add Ingress Rules**. Crie duas regras:
 
@@ -155,7 +171,7 @@ Com esse arquivo e o `.env.production` guardado, dá para refazer tudo em outro 
 
 | O que aparece | O que fazer |
 |---|---|
-| "Out of host capacity" | Tente de novo em outro horário, com outro **Availability domain**, se houver, ou com 1 OCPU (os vídeos demoram mais) |
+| "Out of host capacity" | Use o [script de repetição](#se-faltar-vaga). Ou tente de novo em outro horário, com outro **Availability domain**, se houver, ou com 1 OCPU (os vídeos demoram mais) |
 | `Connection timed out` no `ssh` | Confira o IP e se o servidor está **Running** |
 | `Permission denied (publickey)` | Confira se usou `-i $HOME\.ssh\oracle` e o usuário `ubuntu` |
 | "ainda não aponta para lugar nenhum" | Confira o nome e o IP no DuckDNS e espere alguns minutos |
