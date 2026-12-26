@@ -4,11 +4,11 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
     StringConstraints,
-    field_validator,
     model_validator,
 )
 
@@ -22,6 +22,19 @@ Caption = Annotated[CleanText, StringConstraints(max_length=2200)]
 VersionNumber = Annotated[int, Field(ge=1, le=1_000_000)]
 
 
+def _normalize_hashtags(value: list[str]) -> list[str]:
+    unique: dict[str, str] = {}
+    for raw in value:
+        tag = "#" + raw.lstrip("#")
+        if not re.fullmatch(r"#\w{2,50}", tag) or tag[1:].isdigit():
+            raise ValueError("Use só letras, números e _ em cada hashtag, sem espaços.")
+        unique.setdefault(fold(tag), tag)
+    return list(unique.values())
+
+
+Hashtags = Annotated[list[CleanText], Field(max_length=30), AfterValidator(_normalize_hashtags)]
+
+
 class ContentFields(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -30,18 +43,7 @@ class ContentFields(BaseModel):
     script: Script = ""
     cta: Line = ""
     caption: Caption = ""
-    hashtags: Annotated[list[CleanText], Field(max_length=30)] = []
-
-    @field_validator("hashtags")
-    @classmethod
-    def _normalize_hashtags(cls, value: list[str]) -> list[str]:
-        unique: dict[str, str] = {}
-        for raw in value:
-            tag = "#" + raw.lstrip("#")
-            if not re.fullmatch(r"#\w{2,50}", tag) or tag[1:].isdigit():
-                raise ValueError("Use só letras, números e _ em cada hashtag, sem espaços.")
-            unique.setdefault(fold(tag), tag)
-        return list(unique.values())
+    hashtags: Hashtags = []
 
     @property
     def texts(self) -> dict[str, str]:

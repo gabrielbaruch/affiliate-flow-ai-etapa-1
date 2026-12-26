@@ -636,3 +636,122 @@ input[type="range"] {
   padding: 0;
   accent-color: var(--accent);
 }
+
+.break-all {
+  overflow-wrap: anywhere;
+}
+
+.select-row {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.preview-bar {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.preview-bar a {
+  color: inherit;
+}
+
+.store {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.store h1 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.store-intro {
+  max-width: 40rem;
+  font-size: 1.125rem;
+}
+
+.store-disclosure {
+  max-width: 40rem;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--accent);
+}
+
+.store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 2.5rem 1.75rem;
+  margin: 2.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.store-grid li {
+  display: flex;
+  flex-direction: column;
+}
+
+.store-grid h2 {
+  margin: 0 0 0.5rem;
+}
+
+.store-grid .button {
+  margin-top: auto;
+}
+
+.store .button {
+  display: block;
+  padding: 0.8rem 1.1rem;
+  text-align: center;
+}
+
+.store img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 1rem;
+  border-radius: 8px;
+  background: var(--surface);
+  object-fit: contain;
+}
+
+.store-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+}
+
+.store-price strong {
+  font-size: 1.25rem;
+}
+
+.store-note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.store-grid .button + .store-note {
+  margin: 0.5rem 0 0;
+}
+
+.store-item article {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 2.5rem;
+  max-width: 56rem;
+}

@@ -33,6 +33,13 @@ const FIELD_LABELS: Record<string, string> = {
   narration_id: "Narração",
   soundtrack_id: "Trilha",
   content_id: "Conteúdo",
+  video_job_id: "Vídeo",
+  link_id: "Link de afiliado",
+  media_id: "Imagem",
+  networks: "Redes",
+  note: "Observação",
+  intro: "Apresentação",
+  description: "Descrição",
 };
 
 function describe(detail: string | ApiError[] | undefined): string {

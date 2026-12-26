@@ -26,7 +26,7 @@ Limitação conhecida: atrás do Next.js, a API enxerga o IP do container `web`,
 | Camada | Como |
 |---|---|
 | Papéis do banco | `affiliate_app` (API e worker) só lê e grava linhas; `affiliate_owner` (migrações) altera a estrutura. A API não recebe a senha do dono |
-| Exclusão e histórico | O papel `affiliate_app` não tem permissão de `DELETE` em produtos, links, mídias, comprovantes, conteúdos, vídeos, tarefas de vídeo e categorias, nem de `UPDATE` ou `DELETE` no histórico, nas versões de conteúdo e nos comprovantes de licença |
+| Exclusão e histórico | O papel `affiliate_app` não tem permissão de `DELETE` em produtos, links, mídias, comprovantes, conteúdos, vídeos, tarefas de vídeo, rascunhos de publicação e categorias, nem de `UPDATE` ou `DELETE` no histórico, nas versões de conteúdo e nos comprovantes de licença |
 | Rede | PostgreSQL e Redis não abrem portas no computador; o container `web` não os alcança |
 | Portas | Painel e API atendem só em `127.0.0.1` |
 | Testes | Containers, rede sem acesso externo e banco em memória próprios; a suíte se recusa a rodar fora de um banco `_test` |
@@ -44,13 +44,20 @@ Não há separação por cliente ou usuário (multi-tenant), porque o sistema te
 
 O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lock`. O formato de cada arquivo é imposto pela assinatura e só arquivos locais podem ser abertos, então um arquivo disfarçado não faz o FFmpeg acessar outro endereço. `app/modules/video/renderer.py` não conhece banco nem fila.
 
+## Publicações e página pública
+
+- `app/modules/posts` não tem cliente de rede social nem agendador. A saída é um ZIP, montado só com rascunhos aprovados. A API confere tudo de novo ao exportar: licenças, link igual ao aprovado e SHA-256 do MP4.
+- `app/modules/landing` tem dois routers. O de administração exige login. O público, em `/api/v1/public/landing`, devolve apenas os campos de `PublicItem`: comissão, observações e identificadores internos não saem.
+- Nenhuma rota pública redireciona. O endereço do afiliado aparece como link comum, com `rel="sponsored nofollow"`.
+- As páginas públicas do Next.js leem a API com `publicGet`, que não repassa a sessão.
+
 ## Criar um módulo novo
 
-1. API: crie `app/modules/<nome>/` e registre o router em `app/main.py`. Use `CurrentAdmin` ou `dependencies=[Depends(require_admin)]`; um teste falha se uma rota nova ficar sem login.
+1. API: crie `app/modules/<nome>/` e registre o router em `app/main.py`. Use `CurrentAdmin` ou `dependencies=[Depends(require_admin)]`; um teste falha se uma rota nova ficar sem login. Rotas públicas entram na lista de exceções desse teste.
 2. Se houver tabelas, importe os modelos em `app/core/models.py` e gere a migração:
 
    ```powershell
-   docker compose run --rm migrate alembic revision --autogenerate --rev-id 0005 -m "descricao"
+   docker compose run --rm migrate alembic revision --autogenerate --rev-id 0006 -m "descricao"
    ```
 
    Revise o arquivo gerado e aplique com `docker compose run --rm migrate alembic upgrade head`.

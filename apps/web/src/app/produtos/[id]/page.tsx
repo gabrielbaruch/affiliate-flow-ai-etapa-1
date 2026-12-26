@@ -14,6 +14,8 @@ import { ScoreBreakdown } from "@/modules/products/score-breakdown";
 import type { Page, Product } from "@/modules/products/types";
 import { ActionButton } from "@/modules/shell/action-button";
 import { AppShell } from "@/modules/shell/app-shell";
+import { PostSection } from "@/modules/posts/post-section";
+import type { PostListItem } from "@/modules/posts/types";
 import type { VideoListItem } from "@/modules/videos/types";
 import { VideoSection } from "@/modules/videos/video-section";
 
@@ -26,11 +28,12 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     apiGet<Page<ChangeEvent>>(`/history?product_id=${id}&page_size=10`),
   ]);
 
-  const [contents, videos] = product.deleted_at
-    ? [null, null]
+  const [contents, videos, posts] = product.deleted_at
+    ? [null, null, null]
     : await Promise.all([
         apiGet<Page<ContentListItem>>(`/contents?product_id=${id}&page_size=10`),
         apiGet<Page<VideoListItem>>(`/videos?product_id=${id}&page_size=10`),
+        apiGet<Page<PostListItem>>(`/post-drafts?product_id=${id}&page_size=10`),
       ]);
 
   return (
@@ -69,6 +72,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <MediaSection product={product} />
           {contents && <ContentSection productId={product.id} contents={contents} />}
           {videos && <VideoSection productId={product.id} videos={videos} />}
+          {posts && <PostSection productId={product.id} posts={posts} />}
         </div>
         <div>
           <ScoreBreakdown score={product.score} />

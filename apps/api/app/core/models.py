@@ -10,7 +10,9 @@ from app.modules.auth import models as auth_models
 from app.modules.categories import models as categories_models
 from app.modules.content import models as content_models
 from app.modules.history import models as history_models
+from app.modules.landing import models as landing_models
 from app.modules.media import models as media_models
+from app.modules.posts import models as posts_models
 from app.modules.products import models as products_models
 from app.modules.video import models as video_models
 
@@ -21,7 +23,9 @@ __all__ = [
     "categories_models",
     "content_models",
     "history_models",
+    "landing_models",
     "media_models",
+    "posts_models",
     "products_models",
     "video_models",
 ]

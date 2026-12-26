@@ -16,7 +16,7 @@ from app.core.config import get_settings
 from app.core.database import flush_or_conflict
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.media.models import MediaAsset
-from app.modules.video.models import VideoJob
+from app.modules.video.models import Video, VideoJob
 from app.modules.video.overlays import split_caption
 from app.modules.video.renderer import (
     FPS,
@@ -111,6 +111,8 @@ def list_jobs(
     db: Session,
     *,
     video_id: uuid.UUID | None,
+    product_id: uuid.UUID | None = None,
+    kind: JobKind | None = None,
     status: JobStatus | None,
     page: int,
     page_size: int,
@@ -118,6 +120,14 @@ def list_jobs(
     query = select(VideoJob)
     if video_id:
         query = query.where(VideoJob.video_id == video_id)
+    if product_id:
+        query = query.where(
+            VideoJob.video_id.in_(
+                select(Video.id).where(Video.product_id == product_id, Video.deleted_at.is_(None))
+            )
+        )
+    if kind:
+        query = query.where(VideoJob.kind == kind)
     if status:
         query = query.where(VideoJob.status == status)
     total = db.scalar(select(func.count()).select_from(query.subquery()))

@@ -10,6 +10,7 @@ from app.modules.video import jobs, service
 from app.modules.video.models import VideoJob
 from app.modules.video.schemas import (
     JobCreate,
+    JobKind,
     JobOut,
     JobStatus,
     TemplateOut,
@@ -96,12 +97,20 @@ def request_job(video_id: uuid.UUID, payload: JobCreate, db: DbSession):
 def list_jobs(
     db: DbSession,
     video_id: uuid.UUID | None = None,
+    product_id: uuid.UUID | None = None,
+    kind: JobKind | None = None,
     status: JobStatus | None = None,
     page: PageNumber = 1,
     page_size: PageSize = 20,
 ):
     items, total = jobs.list_jobs(
-        db, video_id=video_id, status=status, page=page, page_size=page_size
+        db,
+        video_id=video_id,
+        product_id=product_id,
+        kind=kind,
+        status=status,
+        page=page,
+        page_size=page_size,
     )
     return {
         "items": [_job(item) for item in items],

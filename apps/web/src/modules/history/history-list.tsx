@@ -2,12 +2,23 @@ import Link from "next/link";
 
 import { formatDate, formatDateTime, formatNumber, formatPrice } from "@/lib/format";
 import { KIND_LABELS, LICENSE_LABELS, ORIGIN_LABELS } from "@/modules/media/types";
+import { POST_STATUS } from "@/modules/posts/types";
 import { PLATFORM_LABELS } from "@/modules/products/types";
 
-type Value = string | string[] | null;
+type Value = string | string[] | boolean | null;
 export type ChangeEvent = {
   id: number;
-  entity_type: "product" | "affiliate_link" | "image" | "media" | "content" | "video" | "category";
+  entity_type:
+    | "product"
+    | "affiliate_link"
+    | "image"
+    | "media"
+    | "content"
+    | "video"
+    | "post_draft"
+    | "landing"
+    | "landing_item"
+    | "category";
   entity_label: string;
   product_id: string | null;
   action: "created" | "updated" | "deleted" | "restored" | "values_confirmed";
@@ -38,6 +49,14 @@ const TITLES: Record<string, string> = {
   "video.updated": "Vídeo alterado",
   "video.deleted": "Vídeo excluído",
   "video.restored": "Vídeo restaurado",
+  "post_draft.created": "Rascunho de publicação criado",
+  "post_draft.updated": "Rascunho de publicação alterado",
+  "post_draft.deleted": "Rascunho de publicação excluído",
+  "post_draft.restored": "Rascunho de publicação restaurado",
+  "landing.updated": "Página pública alterada",
+  "landing_item.created": "Produto adicionado à página pública",
+  "landing_item.updated": "Produto da página pública alterado",
+  "landing_item.deleted": "Produto retirado da página pública",
   "category.created": "Categoria criada",
   "category.updated": "Categoria renomeada",
   "category.deleted": "Categoria excluída",
@@ -65,6 +84,17 @@ const FIELDS: Record<string, string> = {
   license_proof: "Comprovante da licença",
   products: "Produtos",
   version: "Versão",
+  caption: "Legenda",
+  hashtags: "Hashtags",
+  video: "Vídeo",
+  status: "Situação",
+  review_note: "Observação da revisão",
+  intro: "Apresentação",
+  published: "Publicada",
+  image: "Imagem",
+  description: "Descrição",
+  show_price: "Mostrar preço",
+  visible: "Visível",
   authorization_source: "Autorização",
   authorization_note: "Detalhes da autorização",
 };
@@ -74,6 +104,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   kind: KIND_LABELS,
   origin: ORIGIN_LABELS,
   license: LICENSE_LABELS,
+  status: POST_STATUS,
   // Eventos gravados na Etapa 2.
   authorization_source: {
     own: "Foto própria",
@@ -84,6 +115,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
 };
 
 function show(field: string, value: Value): string {
+  if (typeof value === "boolean") return value ? "sim" : "não";
   if (value === null || value.length === 0) return "vazio";
   if (Array.isArray(value)) return value.join("; ");
   if (field === "price") return formatPrice(value);

@@ -11,7 +11,10 @@ from app.modules.categories.router import router as categories_router
 from app.modules.content.router import router as content_router
 from app.modules.health.router import router as health_router
 from app.modules.history.router import router as history_router
+from app.modules.landing.router import public_router as public_landing_router
+from app.modules.landing.router import router as landing_router
 from app.modules.media.router import router as media_router
+from app.modules.posts.router import router as posts_router
 from app.modules.products.router import router as products_router
 from app.modules.system.router import router as system_router
 from app.modules.video.router import router as video_router
@@ -43,6 +46,9 @@ def create_app() -> FastAPI:
         media_router,
         content_router,
         video_router,
+        posts_router,
+        landing_router,
+        public_landing_router,
         history_router,
     ):
         api.include_router(module_router)

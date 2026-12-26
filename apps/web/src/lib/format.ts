@@ -8,6 +8,12 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
 
 export const formatPrice = (value: string) => brl.format(Number(value));
 export const formatNumber = (value: string | number) => decimal.format(Number(value));
+const dateOnly = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+
+export const formatDateOnly = (value: string) => dateOnly.format(new Date(value));
 export const formatDateTime = (value: string) => dateTime.format(new Date(value));
 
 /** Data sem hora ("2026-12-31"), sem conversão de fuso. */

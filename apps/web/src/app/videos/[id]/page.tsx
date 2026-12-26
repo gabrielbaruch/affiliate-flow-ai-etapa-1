@@ -44,7 +44,10 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
             {" "}
             <Link href={`/conteudos/${video.content_id}`}>Ver conteúdo de origem</Link>
           </>
-        )}
+        )}{" "}
+        <Link href={`/publicacoes/novo?product_id=${video.product.id}`}>
+          Preparar publicação para TikTok e Instagram
+        </Link>
       </p>
       {video.deleted_at ? (
         <p className="notice">Vídeo excluído. Restaure para editar ou gerar.</p>

@@ -17,6 +17,9 @@ class EntityType(StrEnum):
     MEDIA = "media"
     CONTENT = "content"
     VIDEO = "video"
+    POST_DRAFT = "post_draft"
+    LANDING = "landing"
+    LANDING_ITEM = "landing_item"
     CATEGORY = "category"
 
 

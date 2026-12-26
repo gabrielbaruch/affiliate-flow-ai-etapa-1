@@ -44,6 +44,8 @@ def test_logged_out_visitor_sees_and_changes_nothing(new_client, make_product):
         "UPDATE media_license_proofs SET content = 'x'",
         "DELETE FROM videos",
         "DELETE FROM video_jobs",
+        "DELETE FROM post_drafts",
+        "DELETE FROM landing_pages",
         "DELETE FROM categories",
         "DELETE FROM change_events",
         "UPDATE change_events SET action = 'x'",

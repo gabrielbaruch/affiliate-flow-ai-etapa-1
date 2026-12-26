@@ -24,6 +24,17 @@ export async function apiGet<T>(path: string): Promise<T> {
   return response.json();
 }
 
+/** Lê dados públicos, sem repassar a sessão de quem visita. */
+export async function publicGet<T>(path: string): Promise<T> {
+  const response = await fetch(`${API_URL}/api/v1/public${path}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 404) notFound();
+  if (!response.ok) throw new Error(`Falha na API (HTTP ${response.status})`);
+  return response.json();
+}
+
 /** Lê uma listagem; devolve null quando algum filtro é inválido. */
 export async function apiList<T>(path: string, query: URLSearchParams): Promise<T | null> {
   const response = await apiFetch(`${path}?${query}`);
