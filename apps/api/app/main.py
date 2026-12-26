@@ -11,6 +11,7 @@ from app.modules.auth.dependencies import has_valid_session
 from app.modules.auth.router import router as auth_router
 from app.modules.categories.router import router as categories_router
 from app.modules.content.router import router as content_router
+from app.modules.conversions.router import router as conversions_router
 from app.modules.health.router import router as health_router
 from app.modules.history.router import router as history_router
 from app.modules.imports.router import router as imports_router
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
         products_router,
         imports_router,
         affiliate_links_router,
+        conversions_router,
         media_router,
         content_router,
         video_router,

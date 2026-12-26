@@ -62,6 +62,7 @@ O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lo
 ## Resultados
 
 - `app/modules/imports` lê os endereços como texto e nunca os abre. O leitor de CSV comum fica em `app/core/csv_table.py`.
+- `app/modules/conversions` orienta a geração de links no portal oficial e pareia o que o usuário traz de volta. Não tem cliente HTTP. Os textos e endereços oficiais ficam em `assistants.py`.
 - `app/modules/analytics` só guarda o que o usuário informa; não tem cliente HTTP. Nulo quer dizer "não informado" e nunca vira zero.
 - Duas regras também estão no banco: venda ou comissão com produto exige evidência, e um índice único impede registros repetidos entre os ativos.
 - A prévia da importação não grava. Ela devolve um `digest` do arquivo e do resultado mostrado; a confirmação refaz a leitura e responde 409 se o `digest` for outro. A gravação ocorre em uma só transação.

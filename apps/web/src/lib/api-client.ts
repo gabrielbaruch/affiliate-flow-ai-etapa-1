@@ -27,6 +27,7 @@ const FIELD_LABELS: Record<string, string> = {
   image_url: "Imagem",
   affiliate_url: "URL de afiliado",
   text: "Endereços",
+  pairs: "Links",
   hook: "Gancho",
   script: "Roteiro",
   cta: "CTA",

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { Product } from "@/modules/products/types";
+import { ConvertButton } from "@/modules/conversions/convert-button";
 import { ActionButton } from "@/modules/shell/action-button";
 
 import { LinkForm } from "./link-form";
@@ -48,6 +49,11 @@ export function LinkSection({ product }: { product: Product }) {
           </li>
         ))}
       </ul>
+      {active && (
+        <p>
+          <ConvertButton productId={product.id} platform={product.platform} />
+        </p>
+      )}
       {active && <LinkForm productId={product.id} />}
     </section>
   );

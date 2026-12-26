@@ -49,6 +49,7 @@ def test_logged_out_visitor_sees_and_changes_nothing(new_client, make_product):
         "DELETE FROM metric_entries",
         "DELETE FROM metric_imports",
         "DELETE FROM import_items",
+        "DELETE FROM link_conversions",
         "DELETE FROM import_batches",
         "DELETE FROM categories",
         "DELETE FROM change_events",

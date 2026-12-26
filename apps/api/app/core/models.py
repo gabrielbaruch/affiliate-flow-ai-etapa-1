@@ -10,6 +10,7 @@ from app.modules.analytics import models as analytics_models
 from app.modules.auth import models as auth_models
 from app.modules.categories import models as categories_models
 from app.modules.content import models as content_models
+from app.modules.conversions import models as conversions_models
 from app.modules.history import models as history_models
 from app.modules.imports import models as imports_models
 from app.modules.landing import models as landing_models
@@ -25,6 +26,7 @@ __all__ = [
     "auth_models",
     "categories_models",
     "content_models",
+    "conversions_models",
     "history_models",
     "imports_models",
     "landing_models",

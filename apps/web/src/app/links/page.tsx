@@ -21,7 +21,16 @@ export default async function LinksPage({ searchParams }: { searchParams: Search
   const result = await apiList<Page<LinkItem>>("/affiliate-links", new URLSearchParams(params));
 
   return (
-    <AppShell admin={admin} current="/links" title="Links de afiliado">
+    <AppShell
+      admin={admin}
+      current="/links"
+      title="Links de afiliado"
+      action={
+        <Link className="button" href="/links/converter">
+          Gerar links
+        </Link>
+      }
+    >
       <form className="filters" action="/links" key={JSON.stringify(params)}>
         <div className="wide">
           <label htmlFor="q">Pesquisar por link, identificação ou produto</label>
@@ -48,7 +57,7 @@ export default async function LinksPage({ searchParams }: { searchParams: Search
           Algum filtro tem valor inválido. Corrija ou limpe os filtros.
         </p>
       ) : result.items.length === 0 ? (
-        <p>Nenhum link encontrado. Os links são adicionados na página de cada produto.</p>
+        <p>Nenhum link encontrado. Use Gerar links ou a página de cada produto.</p>
       ) : (
         <div className="table-scroll">
           <table>

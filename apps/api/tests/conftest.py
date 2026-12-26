@@ -64,7 +64,7 @@ def clean_state(owner_engine):
     with owner_engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE change_events, import_items, import_batches,"
+                "TRUNCATE change_events, link_conversions, import_items, import_batches,"
                 " metric_entries, metric_imports,"
                 " landing_items, landing_pages, post_drafts,"
                 " video_jobs, videos, content_versions, contents,"

@@ -40,6 +40,27 @@ Se o anúncio já está cadastrado, a importação não altera os dados dele: s�
 
 Cada dado guarda a origem (digitado ou CSV) e a data, visíveis em **Origem de cada dado** na página do produto. Produtos anteriores a esta função aparecem sem esse registro até a próxima alteração.
 
+## Gerar links de afiliado
+
+Em **Links → Gerar links**, ou pelo botão na página do produto. O sistema organiza a tarefa; quem gera o link é você, no programa oficial.
+
+1. Marque os produtos sem link e clique em **Separar para converter** (até 100 por plataforma).
+2. **Copie os endereços** e abra o portal oficial pelo botão.
+3. Gere os links lá e cole todos de volta, um por linha.
+4. Confira os pares, confirme que os links são seus e grave.
+
+Como o sistema sugere o par:
+
+| Situação | O que acontece |
+|---|---|
+| A linha traz também a página do produto, como em uma planilha | O produto é reconhecido pelo código do anúncio |
+| Só links curtos, na mesma quantidade de produtos separados | Vale a ordem da lista, com aviso para você conferir |
+| Quantidade diferente, ou algum link recusado no meio | O sistema não adivinha: você escolhe |
+
+Links repetidos, de outra plataforma ou já cadastrados são recusados com o motivo. A gravação é de todos os pares ou de nenhum. O histórico guarda o endereço original e o link convertido, mesmo que o produto ou o link mude depois.
+
+O sistema não entra na sua conta, não guarda senha e não abre os links. A geração automática está desligada nas duas plataformas; o motivo aparece na própria tela.
+
 ## Formatos de URL aceitos
 
 | Plataforma | Produto | Link de afiliado |
