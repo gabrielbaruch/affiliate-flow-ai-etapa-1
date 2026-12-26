@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Certificado HTTPS.
 #   certificado.sh provisorio        autoassinado, para a primeira subida
+#   certificado.sh ensaiar <e-mail>  confere se o Let's Encrypt chega aqui; não emite nada
 #   certificado.sh emitir <e-mail>   Let's Encrypt; exige o domínio apontando para a VPS
 #   certificado.sh renovar           renova se estiver na hora; agende duas vezes por dia
 source "$(dirname "$0")/comum.sh"
@@ -24,6 +25,13 @@ install_and_reload() {
   compose exec -T nginx nginx -s reload
 }
 
+email=${2:-}
+request() {
+  [[ $email == *@*.* ]] || fail "Informe um e-mail para a conta do Let's Encrypt."
+  compose run --rm -T --no-deps certbot certonly --webroot -w /var/www/acme -d "$domain" \
+    --email "$email" --agree-tos --no-eff-email --non-interactive "$@" "${extra[@]}"
+}
+
 case ${1:-} in
   provisorio)
     in_certbot "
@@ -33,12 +41,13 @@ case ${1:-} in
       chmod 600 /tls/privkey.pem
       echo 'Certificado provisório criado. O navegador vai avisar que não confia nele.'"
     ;;
+  ensaiar)
+    info "Ensaiando o pedido do certificado de $domain"
+    request --dry-run
+    ;;
   emitir)
-    email=${2:-}
-    [[ $email == *@*.* ]] || fail "Informe um e-mail para a conta do Let's Encrypt."
     info "Pedindo o certificado de $domain"
-    compose run --rm -T --no-deps certbot certonly --webroot -w /var/www/acme -d "$domain" \
-      --email "$email" --agree-tos --no-eff-email --non-interactive --keep-until-expiring "${extra[@]}"
+    request --keep-until-expiring
     install_and_reload
     info "Certificado instalado."
     ;;
@@ -50,5 +59,5 @@ case ${1:-} in
       info "Certificado renovado."
     fi
     ;;
-  *) fail "Uso: certificado.sh provisorio | emitir <e-mail> | renovar" ;;
+  *) fail "Uso: certificado.sh provisorio | ensaiar <e-mail> | emitir <e-mail> | renovar" ;;
 esac

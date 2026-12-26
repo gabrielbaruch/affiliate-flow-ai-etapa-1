@@ -2,6 +2,16 @@
 
 Nada aqui foi executado em servidor real. O procedimento foi ensaiado em containers, com domínio fictício e um servidor de certificados local. Leia antes o [relatório de auditoria](auditoria-seguranca.md), que lista riscos e custos.
 
+**Quer o servidor gratuito da Oracle?** Siga [oracle.md](oracle.md).
+
+**Atalho:** com o domínio já apontando para o servidor, o instalador faz os passos 1, 2 e 4 a 7. Ele pode ser rodado de novo se algo falhar:
+
+```bash
+git clone https://github.com/gabrielbaruch/affiliate-flow-ai-etapa-1.git /opt/affiliate-flow && cd /opt/affiliate-flow && scripts/vps/instalar.sh
+```
+
+Os passos abaixo são para quem prefere fazer à mão. O instalador não cria o usuário `operador` nem desliga a entrada do `root` por chave.
+
 ```
 internet ──443──> nginx ──/api/──> api ──> postgres
            80 (só redireciona)      │  └──> redis ──> worker
@@ -12,7 +22,7 @@ Só o Nginx abre portas. Os demais serviços ficam em redes sem saída para a in
 
 ## O que é preciso ter
 
-- **VPS** com Ubuntu 24.04 LTS, 2 vCPU, 4 GB de memória e 60 GB de disco, com acesso `root` por chave SSH.
+- **VPS** com Ubuntu 24.04 LTS, processador x86 ou ARM, 2 vCPU, 4 GB de memória e 60 GB de disco, com acesso `root` por chave SSH.
 - **Domínio**, ou subdomínio, que você possa apontar para a VPS.
 - **Um lugar fora da VPS** para a cópia dos backups.
 
@@ -185,6 +195,8 @@ sudo scripts/vps/restaurar.sh /var/backups/affiliate-flow/ARQUIVO.tar.gpg --conf
 ```bash
 sudo scripts/vps/restaurar.sh /var/backups/affiliate-flow/ARQUIVO.tar.gpg
 ```
+
+Também aceita a cópia `.copia` feita no Windows pelo `backup.ps1`; nesse caso, ele pede a senha dela.
 
 O script confere o arquivo, pede confirmação e restaura em um banco ao lado do atual. O atual só é trocado se tudo der certo, com o site fora do ar por alguns segundos. Os dados substituídos ficam guardados até a próxima restauração. Todos precisam entrar de novo no painel.
 
