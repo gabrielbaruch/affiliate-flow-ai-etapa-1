@@ -1,6 +1,6 @@
 # AFFILIATE FLOW AI
 
-Etapa 5: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, produção de vídeos verticais com FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, e página pública de ofertas. Roda localmente, sem API paga: não acessa sites externos, não faz scraping, não gera links e não publica nas redes.
+Etapa 6: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, produção de vídeos verticais com FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: não acessa sites externos, não faz scraping, não gera links e não publica nas redes.
 
 **Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
 
@@ -27,7 +27,7 @@ apps/
   api/                 FastAPI + Celery (mesma imagem, processos separados)
     app/core/          configuração, banco, Redis, proteções HTTP
     app/modules/       um diretório por módulo: auth, products, affiliate_links,
-                       content, media, video, posts, landing,
+                       content, media, video, posts, landing, analytics,
                        categories, history, platforms, health, system
     app/worker/        Celery e tarefas
     alembic/           migrações
@@ -46,6 +46,7 @@ docker-compose.test.yml  testes, em pilha separada
 - [docs/conteudo-e-midia.md](docs/conteudo-e-midia.md): geração de textos, versões, mídia e como trocar o provedor
 - [docs/videos.md](docs/videos.md): montagem, áudio, trilhas, exportação e falhas
 - [docs/publicacoes-e-pagina.md](docs/publicacoes-e-pagina.md): rascunhos, aprovação, pacote para publicar e página pública
+- [docs/resultados.md](docs/resultados.md): registro de números, cálculos, importação e exportação de CSV
 - [docs/arquitetura.md](docs/arquitetura.md): segurança e como criar um módulo novo
 
 ## Testes

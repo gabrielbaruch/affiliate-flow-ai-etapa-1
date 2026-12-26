@@ -1,5 +1,5 @@
 type ApiError = { loc: (string | number)[]; msg: string };
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string; fields?: string[] };
 
 const FIELD_LABELS: Record<string, string> = {
   name: "Nome",
@@ -40,6 +40,15 @@ const FIELD_LABELS: Record<string, string> = {
   note: "Observação",
   intro: "Apresentação",
   description: "Descrição",
+  occurred_on: "Data",
+  source: "Origem dos números",
+  views: "Visualizações",
+  clicks: "Cliques",
+  sales: "Vendas",
+  commission: "Comissão",
+  evidence: "Evidência",
+  product_id: "Produto",
+  video_id: "Vídeo",
 };
 
 function describe(detail: string | ApiError[] | undefined): string {
@@ -73,7 +82,10 @@ export async function apiSend<T = unknown>(
     }
     const data = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) return { ok: true, data: data as T };
-    return { ok: false, message: describe(data?.detail) };
+    const fields = Array.isArray(data?.detail)
+      ? (data.detail as ApiError[]).map(({ loc }) => String(loc.at(-1)))
+      : undefined;
+    return { ok: false, message: describe(data?.detail), fields };
   } catch {
     return { ok: false, message: "Sem conexão com o servidor. Tente novamente." };
   }

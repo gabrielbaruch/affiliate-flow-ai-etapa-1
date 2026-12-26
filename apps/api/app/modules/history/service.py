@@ -20,6 +20,8 @@ class EntityType(StrEnum):
     POST_DRAFT = "post_draft"
     LANDING = "landing"
     LANDING_ITEM = "landing_item"
+    METRIC = "metric"
+    METRIC_IMPORT = "metric_import"
     CATEGORY = "category"
 
 

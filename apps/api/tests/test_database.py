@@ -33,6 +33,8 @@ def test_migrations_are_reversible(owner_engine):
         "media_assets",
         "media_license_proofs",
         "media_products",
+        "metric_entries",
+        "metric_imports",
         "post_drafts",
         "products",
         "video_jobs",

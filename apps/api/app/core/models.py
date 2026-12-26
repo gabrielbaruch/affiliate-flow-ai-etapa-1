@@ -6,6 +6,7 @@ resolver os relacionamentos entre módulos.
 
 from app.core.database import Base
 from app.modules.affiliate_links import models as affiliate_links_models
+from app.modules.analytics import models as analytics_models
 from app.modules.auth import models as auth_models
 from app.modules.categories import models as categories_models
 from app.modules.content import models as content_models
@@ -19,6 +20,7 @@ from app.modules.video import models as video_models
 __all__ = [
     "Base",
     "affiliate_links_models",
+    "analytics_models",
     "auth_models",
     "categories_models",
     "content_models",

@@ -6,6 +6,7 @@ from app.core import models  # noqa: F401  (registra todos os modelos)
 from app.core.config import get_settings
 from app.core.http import install_http_protections
 from app.modules.affiliate_links.router import router as affiliate_links_router
+from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
 from app.modules.categories.router import router as categories_router
 from app.modules.content.router import router as content_router
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
         posts_router,
         landing_router,
         public_landing_router,
+        analytics_router,
         history_router,
     ):
         api.include_router(module_router)

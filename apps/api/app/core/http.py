@@ -22,6 +22,9 @@ UPLOAD_PATH = "/api/v1/media"
 MAX_UPLOAD_BYTES = 51 * 1024 * 1024
 PROOF_PATH = re.compile(rf"{UPLOAD_PATH}/[0-9a-f-]{{36}}/license-proofs")
 MAX_PROOF_BODY_BYTES = 6 * 1024 * 1024
+CSV_PATHS = {"/api/v1/analytics/imports", "/api/v1/analytics/imports/preview"}
+# 1 MB de arquivo e folga para os campos do formulário.
+MAX_CSV_BODY_BYTES = MAX_BODY_BYTES + 64 * 1024
 MESSAGES = {
     "missing": "Campo obrigatório.",
     "string_too_short": "Texto curto demais.",
@@ -58,6 +61,8 @@ def _body_limit(request: Request) -> int:
             return MAX_UPLOAD_BYTES
         if PROOF_PATH.fullmatch(request.url.path):
             return MAX_PROOF_BODY_BYTES
+        if request.url.path in CSV_PATHS:
+            return MAX_CSV_BODY_BYTES
     return MAX_BODY_BYTES
 
 

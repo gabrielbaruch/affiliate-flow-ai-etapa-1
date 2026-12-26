@@ -26,7 +26,7 @@ Limitação conhecida: atrás do Next.js, a API enxerga o IP do container `web`,
 | Camada | Como |
 |---|---|
 | Papéis do banco | `affiliate_app` (API e worker) só lê e grava linhas; `affiliate_owner` (migrações) altera a estrutura. A API não recebe a senha do dono |
-| Exclusão e histórico | O papel `affiliate_app` não tem permissão de `DELETE` em produtos, links, mídias, comprovantes, conteúdos, vídeos, tarefas de vídeo, rascunhos de publicação e categorias, nem de `UPDATE` ou `DELETE` no histórico, nas versões de conteúdo e nos comprovantes de licença |
+| Exclusão e histórico | O papel `affiliate_app` não tem permissão de `DELETE` em produtos, links, mídias, comprovantes, conteúdos, vídeos, tarefas de vídeo, rascunhos de publicação, resultados, importações e categorias, nem de `UPDATE` ou `DELETE` no histórico, nas versões de conteúdo e nos comprovantes de licença |
 | Rede | PostgreSQL e Redis não abrem portas no computador; o container `web` não os alcança |
 | Portas | Painel e API atendem só em `127.0.0.1` |
 | Testes | Containers, rede sem acesso externo e banco em memória próprios; a suíte se recusa a rodar fora de um banco `_test` |
@@ -51,13 +51,19 @@ O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lo
 - Nenhuma rota pública redireciona. O endereço do afiliado aparece como link comum, com `rel="sponsored nofollow"`.
 - As páginas públicas do Next.js leem a API com `publicGet`, que não repassa a sessão.
 
+## Resultados
+
+- `app/modules/analytics` só guarda o que o usuário informa; não tem cliente HTTP. Nulo quer dizer "não informado" e nunca vira zero.
+- Duas regras também estão no banco: venda ou comissão com produto exige evidência, e um índice único impede registros repetidos entre os ativos.
+- A prévia da importação não grava. Ela devolve um `digest` do arquivo e do resultado mostrado; a confirmação refaz a leitura e responde 409 se o `digest` for outro. A gravação ocorre em uma só transação.
+
 ## Criar um módulo novo
 
 1. API: crie `app/modules/<nome>/` e registre o router em `app/main.py`. Use `CurrentAdmin` ou `dependencies=[Depends(require_admin)]`; um teste falha se uma rota nova ficar sem login. Rotas públicas entram na lista de exceções desse teste.
 2. Se houver tabelas, importe os modelos em `app/core/models.py` e gere a migração:
 
    ```powershell
-   docker compose run --rm migrate alembic revision --autogenerate --rev-id 0006 -m "descricao"
+   docker compose run --rm migrate alembic revision --autogenerate --rev-id 0007 -m "descricao"
    ```
 
    Revise o arquivo gerado e aplique com `docker compose run --rm migrate alembic upgrade head`.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { formatDate, formatDateTime, formatNumber, formatPrice } from "@/lib/format";
+import { SOURCE_LABELS } from "@/modules/analytics/types";
 import { KIND_LABELS, LICENSE_LABELS, ORIGIN_LABELS } from "@/modules/media/types";
 import { POST_STATUS } from "@/modules/posts/types";
 import { PLATFORM_LABELS } from "@/modules/products/types";
@@ -18,6 +19,8 @@ export type ChangeEvent = {
     | "post_draft"
     | "landing"
     | "landing_item"
+    | "metric"
+    | "metric_import"
     | "category";
   entity_label: string;
   product_id: string | null;
@@ -27,6 +30,12 @@ export type ChangeEvent = {
 };
 
 const TITLES: Record<string, string> = {
+  "metric.created": "Resultado registrado",
+  "metric.updated": "Resultado alterado",
+  "metric.deleted": "Resultado excluído",
+  "metric.restored": "Resultado restaurado",
+  "metric_import.created": "CSV de resultados importado",
+  "metric_import.deleted": "Importação de resultados desfeita",
   "product.created": "Produto cadastrado",
   "product.updated": "Produto alterado",
   "product.deleted": "Produto excluído",
@@ -87,6 +96,15 @@ const FIELDS: Record<string, string> = {
   caption: "Legenda",
   hashtags: "Hashtags",
   video: "Vídeo",
+  occurred_on: "Data",
+  source: "Origem dos números",
+  product: "Produto",
+  views: "Visualizações",
+  clicks: "Cliques",
+  sales: "Vendas",
+  commission: "Comissão",
+  evidence: "Evidência",
+  records: "Registros",
   status: "Situação",
   review_note: "Observação da revisão",
   intro: "Apresentação",
@@ -101,6 +119,7 @@ const FIELDS: Record<string, string> = {
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   platform: PLATFORM_LABELS,
+  source: SOURCE_LABELS,
   kind: KIND_LABELS,
   origin: ORIGIN_LABELS,
   license: LICENSE_LABELS,
@@ -118,9 +137,9 @@ function show(field: string, value: Value): string {
   if (typeof value === "boolean") return value ? "sim" : "não";
   if (value === null || value.length === 0) return "vazio";
   if (Array.isArray(value)) return value.join("; ");
-  if (field === "price") return formatPrice(value);
+  if (field === "price" || field === "commission") return formatPrice(value);
   if (field === "commission_percent") return `${formatNumber(value)}%`;
-  if (field === "license_expires_on") return formatDate(value);
+  if (field === "license_expires_on" || field === "occurred_on") return formatDate(value);
   return VALUE_LABELS[field]?.[value] ?? value;
 }
 
