@@ -46,7 +46,7 @@ Depois da primeira publicação confirmada pela rede, abra o perfil e veja se el
 - Um rascunho só pode ter um envio ativo ou concluído por conta. O mesmo vídeo também não vai duas vezes para a mesma conta, nem por outro rascunho. Quem garante é o banco.
 - Clicar duas vezes conta como um pedido só.
 - Se o sistema cair no meio, o pedido vira "Falhou" quando nada podia ter sido publicado, e "Resultado incerto" quando podia.
-- **Limite:** se você restaurar uma cópia de segurança antiga, o sistema esquece o que foi publicado depois dela. Confira o perfil antes de publicar de novo.
+- **Limite:** se você restaurar uma cópia de segurança antiga, o sistema esquece o que foi publicado depois dela. Por isso a restauração desliga a publicação e cancela os agendamentos. Confira o perfil antes de ligar de novo.
 - O mesmo conteúdo gerado de novo como outro MP4 é outro vídeo para o sistema.
 
 ## Painel

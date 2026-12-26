@@ -56,6 +56,7 @@ excess=$(psql_admin -d affiliate_flow_novo -c "SELECT has_table_privilege('affil
 [ "$excess" = f ] || fail "As permissões do banco restaurado não conferem. O banco atual não foi alterado."
 # Quem estava com a sessão aberta na data do backup precisa entrar de novo.
 psql_admin -d affiliate_flow_novo -c 'TRUNCATE admin_sessions'
+psql_admin -d affiliate_flow_novo < scripts/copia/depois-de-restaurar.sql
 
 info "Trocando os dados"
 compose stop nginx web api worker publicador

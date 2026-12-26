@@ -1,6 +1,11 @@
 # Desenvolvimento local. Nada aqui é configuração de produção.
 name: affiliate-flow-ai
 
+# Sem isto, os registros crescem até encher o disco.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
 x-api-image: &api-image
   image: affiliate-flow-api:dev
   build:
@@ -39,7 +44,7 @@ x-social-env: &social-env
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_DB: affiliate_flow
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode scripts/setup.ps1 para criar o .env}
@@ -56,9 +61,10 @@ services:
       retries: 20
     networks: [backend]
     restart: unless-stopped
+    logging: *logging
 
   redis:
-    image: redis:8-alpine
+    image: redis:8.12.2-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?rode scripts/setup.ps1 para criar o .env}
       REDISCLI_AUTH: ${REDIS_PASSWORD}
@@ -72,6 +78,7 @@ services:
       retries: 20
     networks: [backend]
     restart: unless-stopped
+    logging: *logging
 
   # Aplica as migrações e termina. É o único serviço com a senha do dono do schema.
   migrate:
@@ -116,6 +123,7 @@ services:
       start_period: 30s
     networks: [backend, frontend, voz, saida]
     restart: unless-stopped
+    logging: *logging
 
   # --beat embute o agendador; vale só enquanto houver um único worker.
   worker:
@@ -138,6 +146,7 @@ services:
       start_interval: 5s
     networks: [backend, voz]
     restart: unless-stopped
+    logging: *logging
 
   # Envia às redes o que o administrador confirmou, um pedido por vez. A fila é o banco.
   publicador:
@@ -164,6 +173,7 @@ services:
     stop_grace_period: 60s
     networks: [backend, saida]
     restart: unless-stopped
+    logging: *logging
 
   # Porta de saída para as redes: só alcança os endereços da Meta e da TikTok. Não recebe segredos.
   saida:
@@ -183,6 +193,7 @@ services:
       start_interval: 2s
     networks: [saida, internet]
     restart: unless-stopped
+    logging: *logging
 
   # Narração local, sem internet. Se parar, só a voz deixa de funcionar.
   voz:
@@ -205,6 +216,7 @@ services:
       start_interval: 2s
     networks: [voz]
     restart: unless-stopped
+    logging: *logging
 
   web:
     image: affiliate-flow-web:dev
@@ -227,10 +239,11 @@ services:
       start_period: 60s
     networks: [frontend]
     restart: unless-stopped
+    logging: *logging
 
   # Só rodam quando scripts/backup.ps1 ou scripts/restaurar.ps1 chamam.
   copia-banco:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     profiles: [copia]
     entrypoint: ["sh", "/scripts/banco.sh"]
     environment:

@@ -188,6 +188,8 @@ sudo scripts/vps/restaurar.sh /var/backups/affiliate-flow/ARQUIVO.tar.gpg
 
 O script confere o arquivo, pede confirmação e restaura em um banco ao lado do atual. O atual só é trocado se tudo der certo, com o site fora do ar por alguns segundos. Os dados substituídos ficam guardados até a próxima restauração. Todos precisam entrar de novo no painel.
 
+A publicação por API volta desligada e os agendamentos que estavam na cópia são cancelados: você pode tê-los cancelado ou publicado depois dela. Confira o perfil da rede antes de ligar de novo.
+
 **Perdeu a VPS inteira?** Em uma nova, siga os passos 1 a 4, mas em vez de rodar `gerar-env.sh` recoloque o seu `.env.production` guardado. Depois:
 
 ```bash

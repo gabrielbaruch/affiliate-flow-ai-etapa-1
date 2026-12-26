@@ -1,10 +1,12 @@
 # AFFILIATE FLOW AI
 
-Etapa 9F: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, estúdio de vídeos verticais com voz local, legendas sincronizadas e FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, conexão oficial com Instagram e TikTok e central de publicação com agenda (desligadas por padrão, ainda não validadas com conta real), página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: só acessa as redes que você conectar, não faz scraping, não gera links e só publica o que você confirmar, um envio por vez. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
+Etapa 9G: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, estúdio de vídeos verticais com voz local, legendas sincronizadas e FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, conexão oficial com Instagram e TikTok e central de publicação com agenda (desligadas por padrão, ainda não validadas com conta real), página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: só acessa as redes que você conectar, não faz scraping, não gera links e só publica o que você confirmar, um envio por vez. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
 
+- **Como usar, do produto à publicação: [docs/guia-de-uso.md](docs/guia-de-uso.md)**
 - **Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
 - **Instalação em VPS Linux: [docs/producao.md](docs/producao.md)**
-- **Auditoria, riscos e custos: [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md)**
+- **Segurança, testes e riscos atuais: [docs/etapa-9g-seguranca-e-testes.md](docs/etapa-9g-seguranca-e-testes.md)**
+- Auditoria da Etapa 7 e custos de hospedagem: [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md)
 
 ## Início rápido (PowerShell)
 
@@ -40,7 +42,7 @@ apps/
     src/modules/       um diretório por módulo
 infra/postgres/init/   criação dos papéis do banco
 infra/nginx/           configuração do Nginx de produção
-scripts/               setup.ps1 e smoke-test.ps1
+scripts/               instalação, cópia de segurança, redes e verificação no Windows
 scripts/vps/           instalação, certificado, backup, restauração e atualização
 docs/                  instalação, auditoria e arquitetura
 docker-compose.yml       desenvolvimento
@@ -53,7 +55,10 @@ docker-compose.prod.yml  produção
 - [docs/etapa-9c-assistentes-de-links.md](docs/etapa-9c-assistentes-de-links.md): assistentes da Shopee e do Mercado Livre e plano de volta
 - [docs/conteudo-e-midia.md](docs/conteudo-e-midia.md): geração de textos, versões, mídia e como trocar o provedor
 - [docs/videos.md](docs/videos.md): montagem, áudio, trilhas, exportação e falhas
+- [docs/etapa-9e-estudio-de-video.md](docs/etapa-9e-estudio-de-video.md): estúdio, vozes e estilos
 - [docs/publicacoes-e-pagina.md](docs/publicacoes-e-pagina.md): rascunhos, aprovação, pacote para publicar e página pública
+- [docs/etapa-9d-conexoes.md](docs/etapa-9d-conexoes.md): criar os aplicativos e conectar Instagram e TikTok
+- [docs/etapa-9f-publicacao.md](docs/etapa-9f-publicacao.md): Central, agendamento, situações e Painel
 - [docs/resultados.md](docs/resultados.md): registro de números, cálculos, importação e exportação de CSV
 - [docs/arquitetura.md](docs/arquitetura.md): segurança e como criar um módulo novo
 

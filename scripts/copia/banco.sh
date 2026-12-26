@@ -38,6 +38,7 @@ case ${1:-} in
     [ "$excess" = f ] || fail "As permissoes do banco restaurado nao conferem."
     # Quem estava com a sessão aberta na data da cópia precisa entrar de novo.
     sql -d affiliate_flow_novo -c 'TRUNCATE admin_sessions'
+    sql -d affiliate_flow_novo -f /scripts/depois-de-restaurar.sql
     ;;
 
   trocar)

@@ -1,5 +1,7 @@
 # Etapa 8: validação operacional e segurança
 
+**Este é o retrato da Etapa 8.** Vários itens já foram resolvidos; veja [etapa-9g-seguranca-e-testes.md](etapa-9g-seguranca-e-testes.md).
+
 26/12/2026. Só auditoria, testes e propostas. **Nenhum código, dependência ou configuração do sistema mudou.** Nada foi implantado, contratado ou apagado.
 
 **Conclusão:** o fluxo completo funciona e o banco volta idêntico do backup. **Ainda não é possível afirmar que o sistema é compatível com Windows**: nenhum computador Windows estava acessível. O que dava para simular passou; o resto depende do [roteiro de validação](validacao-windows.md), que você roda na sua máquina.

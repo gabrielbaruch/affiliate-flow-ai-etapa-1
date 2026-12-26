@@ -7,11 +7,12 @@ Usa só a biblioteca padrão e roda com `python -m app.gateway`.
 import asyncio
 import contextlib
 import logging
+import re
 
 logger = logging.getLogger("saida")
 HOSTS = {"graph.facebook.com", "rupload.facebook.com"}
 # A TikTok escolhe o servidor de envio a cada vídeo, sempre dentro do domínio dela.
-DOMAIN = ".tiktokapis.com"
+DOMAIN = re.compile(r"([a-z0-9-]{1,63}\.)+tiktokapis\.com")
 PORT = 8002
 MAX_HEADER_BYTES = 8 * 1024
 HANDSHAKE_SECONDS = 15
@@ -20,7 +21,7 @@ MAX_CONNECTIONS = 20
 
 
 def is_allowed(host: str, port: int) -> bool:
-    return port == 443 and (host in HOSTS or host.endswith(DOMAIN))
+    return port == 443 and (host in HOSTS or DOMAIN.fullmatch(host) is not None)
 
 
 def target_of(line: bytes) -> tuple[str, int] | None:

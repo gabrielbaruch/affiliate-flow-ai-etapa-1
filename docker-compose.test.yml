@@ -6,7 +6,7 @@ name: affiliate-flow-ai-test
 
 services:
   postgres-test:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_DB: affiliate_flow_test
       POSTGRES_PASSWORD: somente-teste-super
@@ -23,7 +23,7 @@ services:
     networks: [test]
 
   redis-test:
-    image: redis:8-alpine
+    image: redis:8.12.2-alpine
     command: ["redis-server", "--save", "", "--requirepass", "somente-teste-redis"]
     networks: [test]
 
@@ -44,6 +44,8 @@ services:
       REDIS_PASSWORD: somente-teste-redis
       ALLOWED_HOSTS: testserver
       ALLOWED_ORIGINS: http://testserver
+    volumes:
+      - ./scripts/copia:/copia:ro
     depends_on:
       postgres-test: { condition: service_healthy }
       redis-test: { condition: service_started }

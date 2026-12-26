@@ -4,9 +4,14 @@ A rede é simulada (tests/fake_networks.py). Isto não prova a publicação real
 """
 
 import re
+import signal
+import subprocess
+import sys
 import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
@@ -16,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import get_settings
 from app.core.database import get_engine, get_sessionmaker
 from app.modules.connections import client as platform_client
-from app.modules.publishing import base, instagram, tiktok
+from app.modules.publishing import base, engine, instagram, tiktok
 from app.modules.publishing.engine import run_once
 from tests.conftest import run_alembic
 from tests.test_connections import connect, networks  # noqa: F401  (fixture)
@@ -694,6 +699,242 @@ def test_slow_network_before_publishing(api, net, prepared, monkeypatch):
     net.delay = 0.4
     work(1)
     assert seen(api, publication)["status"] == "failed"
+
+
+# --- situações ruins no meio do caminho ---
+
+REVOKED = (400, b'{"error":{"code":190}}')
+
+
+def test_access_revoked_while_processing(api, net, prepared):
+    account, post = prepared()
+    net.container_status = "IN_PROGRESS"
+    publication = asked(api, account, post)
+    work(2)
+    net.fail_on["/graph/item"] = REVOKED
+    work()
+    done = seen(api, publication)
+    assert done["status"] == "failed" and "Nada foi publicado" in done["message"]
+    assert net.published == []
+
+
+def test_access_revoked_during_a_doubt_leaves_it_to_the_person(api, net, prepared):
+    account, post = prepared()
+    net.fail_on["/media_publish"] = (500, b"")
+    publication = asked(api, account, post)
+    work(2)
+    net.fail_on["/graph/item"] = REVOKED
+    work()
+    doubt = seen(api, publication)
+    assert doubt["status"] == "uncertain" and "registre o que viu" in doubt["message"]
+    link = "https://www.instagram.com/reel/visto/"
+    path = f"{URL}/{publication['id']}/resolve"
+    done = api.post(path, json={"published": True, "url": link}).json()
+    assert (done["status"], done["source"], done["permalink"]) == ("published", "admin", link)
+    # Foi a pessoa que informou: isso não valida a conta.
+    assert not done["can_validate"]
+
+
+@pytest.mark.parametrize("lookup", [(500, b""), (200, b'{"status_code":"IN_PROGRESS"}')])
+def test_refusal_that_cannot_be_confirmed_is_a_doubt(api, net, prepared, lookup):
+    account, post = prepared()
+    publication = asked(api, account, post)
+    work(1)
+    # Só a consulta feita depois da recusa responde assim.
+    original = instagram.InstagramPublisher.release
+
+    def refused(self, *args):
+        net.fail_on |= {"/media_publish": (400, b'{"error":{"code":9}}'), "/graph/item": lookup}
+        return original(self, *args)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(instagram.InstagramPublisher, "release", refused)
+        work(1)
+    assert seen(api, publication)["status"] == "uncertain"
+    assert net.paths().count("POST /graph/17841/media_publish") == 1
+
+
+def test_missing_address_does_not_undo_the_publication(api, net, prepared):
+    account, post = prepared()
+    net.fail_on["/graph/media1"] = (500, b"")
+    publication = asked(api, account, post)
+    work()
+    done = seen(api, publication)
+    assert (done["status"], done["media_id"], done["permalink"]) == ("published", "media1", None)
+
+
+def test_cancel_stops_the_upload_itself(api, net, prepared, monkeypatch):
+    monkeypatch.setattr(engine, "BEAT_SECONDS", 0)
+    account, post = prepared()
+    publication = asked(api, account, post)
+    original = instagram.InstagramPublisher.upload
+
+    def canceled_first(self, *args):
+        assert api.post(f"{URL}/{publication['id']}/cancel").status_code == 200
+        return original(self, *args)
+
+    monkeypatch.setattr(instagram.InstagramPublisher, "upload", canceled_first)
+    work()
+    assert seen(api, publication)["status"] == "canceled"
+    assert net.received == {} and net.published == []
+
+
+@pytest.mark.parametrize("answer", [(500, b""), (403, b"")])
+def test_tiktok_interrupted_between_parts(api, net, prepared, monkeypatch, answer):
+    """Arquivo incompleto não vira rascunho: dá para dizer que falhou."""
+    monkeypatch.setattr(tiktok, "MAX_SINGLE_CHUNK", 10_000)
+    monkeypatch.setattr(tiktok, "CHUNK", 7_000)
+    account, post = prepared("tiktok")
+    net.fail_on["/envio/"] = answer
+    publication = asked(api, account, post)
+    work()
+    assert seen(api, publication)["status"] == "failed"
+
+
+def test_tiktok_that_never_finishes_becomes_a_doubt(api, net, prepared):
+    account, post = prepared("tiktok")
+    net.tiktok_status = {"status": "PROCESSING_UPLOAD"}
+    publication = asked(api, account, post)
+    work()
+    assert seen(api, publication)["status"] == "processing"
+    assert api.post(f"{URL}/{publication['id']}/cancel").status_code == 409
+    sql("UPDATE publications SET sent_at = now() - interval '3 hours'")
+    work(1)
+    assert seen(api, publication)["status"] == "uncertain"
+    net.tiktok_status = {"status": "NOVIDADE"}
+    work(1)
+    assert seen(api, publication)["status"] == "uncertain"
+    assert len(net.drafts) == 1
+
+
+def test_follow_up_ends_after_the_limit(api, net, prepared):
+    account, post = prepared()
+    net.fail_on["/media_publish"] = (500, b"")
+    publication = asked(api, account, post)
+    work(2)
+    assert api.post(f"{URL}/{publication['id']}/check").status_code == 200
+    sql("UPDATE publications SET sent_at = now() - interval '27 hours'")
+    work(1)
+    before = len(net.requests)
+    work()
+    assert len(net.requests) == before
+    assert seen(api, publication)["can_resolve"]
+
+
+# --- o que não pode ser pedido ---
+
+
+@pytest.mark.parametrize(
+    ("statement", "message"),
+    [
+        ("UPDATE video_jobs SET duration_ms = 2000", "3 segundos"),
+        ("UPDATE video_jobs SET duration_ms = 901000", "15 minutos"),
+        ("UPDATE video_jobs SET size_bytes = 314572801", "300 MB"),
+        ("UPDATE social_connections SET expires_at = now()", "não vale mais"),
+        ("UPDATE social_connections SET scopes = '[\"instagram_basic\"]'", "permissão"),
+        ("UPDATE post_drafts SET status = 'draft', approved_at = NULL", "não está aprovado"),
+    ],
+)
+def test_impossible_requests_are_explained(api, net, prepared, statement, message):
+    account, post = prepared()
+    sql(statement)
+    response = ask(api, account, post)
+    assert response.status_code == 409 and message in response.json()["detail"]
+
+
+def test_requests_do_not_mix_accounts_drafts_or_keys(api, net, prepared):
+    account, post = prepared()
+    other, draft = prepared("tiktok")
+    assert "mesma rede" in ask(api, other, post, mode="direct").json()["detail"]
+    key = str(uuid.uuid4())
+    asked(api, account, post, request_key=key)
+    response = ask(api, other, draft, request_key=key)
+    assert response.status_code == 409 and "já foi usado" in response.json()["detail"]
+    assert api.get(URL, params={"network": "tiktok"}).json()["total"] == 0
+    assert api.get(URL, params={"post_id": post["id"]}).json()["total"] == 1
+
+
+def test_unknown_items_and_wrong_moments(api, net, prepared):
+    account, post = prepared()
+    nothing = uuid.uuid4()
+    assert api.get(f"{URL}/{nothing}").status_code == 404
+    assert api.get(f"{URL}/creator/{nothing}").status_code == 404
+    assert api.get(f"{URL}/creator/{account['id']}").status_code == 404
+    publication = asked(api, account, post)
+    assert api.post(f"{URL}/{publication['id']}/check").status_code == 409
+
+
+def test_publisher_process_starts_and_stops_cleanly(api, net):
+    process = subprocess.Popen([sys.executable, "-m", "app.publisher"])
+    try:
+        deadline = time.monotonic() + 30
+        while not base.is_alive() and time.monotonic() < deadline:
+            time.sleep(0.2)
+        assert base.is_alive()
+        process.send_signal(signal.SIGTERM)
+        assert process.wait(timeout=20) == 0
+    finally:
+        process.kill()
+    assert not base.is_alive()
+
+
+# --- cópia de segurança ---
+
+AFTER_RESTORE = Path("/copia/depois-de-restaurar.sql")
+
+
+def after_restore():
+    with get_engine().begin() as connection:
+        connection.exec_driver_sql(AFTER_RESTORE.read_text(encoding="utf-8"))
+
+
+def test_restored_copy_does_not_revive_a_schedule(api, net, prepared):
+    account, post = prepared()
+    validated(api, account)
+    publication = asked(api, account, post, scheduled_for=in_minutes(10))
+    after_restore()
+    # Mesmo que a hora chegue e a publicação seja ligada de novo.
+    sql("UPDATE publications SET due_at = now()")
+    assert switch(api).status_code == 200
+    work()
+    found = seen(api, publication)
+    assert found["status"] == "canceled"
+    assert "cópia de segurança" in found["message"]
+    assert found["events"][-1]["status"] == "canceled"
+    assert net.published == []
+
+
+@pytest.mark.parametrize("status", ["sending", "processing", "publishing"])
+def test_restored_copy_never_finishes_an_old_sending(api, net, prepared, status):
+    account, post = prepared()
+    publication = asked(api, account, post)
+    sql(
+        "UPDATE publications SET status = :status, remote_id = 'item9', sent_at = now(),"
+        " heartbeat_at = now(), next_check_at = now()",
+        status=status,
+    )
+    after_restore()
+    [instagram_setting] = [
+        item
+        for item in api.get(f"{URL}/central").json()["networks"]
+        if item["network"] == "instagram"
+    ]
+    assert instagram_setting["publishing_enabled"] is False
+    assert switch(api).status_code == 200
+    work()
+    # O vídeo está pronto na rede, mas só a pessoa decide.
+    assert seen(api, publication)["status"] == "uncertain"
+    assert net.published == []
+
+
+def test_restoring_keeps_what_already_ended(api, net, prepared):
+    account, post = prepared()
+    publication = asked(api, account, post)
+    work()
+    before = seen(api, publication)
+    assert before["status"] == "published"
+    after_restore()
+    assert seen(api, publication) == before
 
 
 def test_migration_goes_back_and_forth(api, net, prepared):

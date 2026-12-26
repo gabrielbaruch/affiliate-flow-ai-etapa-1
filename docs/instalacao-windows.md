@@ -114,6 +114,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\restaurar.ps1 -Arquivo "$HOME
 
 O script abre e confere tudo antes, pede que você digite `RESTAURAR` e só troca os dados depois que o banco da cópia foi montado ao lado do atual. Se algo falhar até ali, o sistema continua como estava. Os dados substituídos ficam guardados dentro do Docker até a próxima restauração. Entre com a senha do painel que valia na data da cópia.
 
+A publicação por API volta desligada e os agendamentos que estavam na cópia são cancelados, porque você pode tê-los cancelado ou publicado depois dela. Confira o perfil da rede, ligue de novo na Central e refaça o que faltar.
+
 Uma cópia de versão antiga pode ser restaurada em uma mais nova; o contrário é recusado.
 
 Arquivos `backup.dump` feitos à mão em etapas anteriores continuam válidos; os comandos estão em [validacao-windows.md](validacao-windows.md), parte 5.

@@ -1,6 +1,6 @@
 # Propostas: 2FA e FFmpeg
 
-Nada disto foi implementado. As duas mudanças são independentes.
+Nada disto foi implementado: aguarda a sua decisão. As duas mudanças são independentes.
 
 # 1. Autenticação em dois fatores (TOTP)
 
@@ -55,7 +55,7 @@ Todos gratuitos. As versões serão conferidas com `pip-audit` na implementaçã
 | Arquivo | Mudança |
 |---|---|
 | `apps/api/pyproject.toml`, `uv.lock` | 3 pacotes |
-| `apps/api/alembic/versions/0007_*.py` | Colunas do 2FA em `admin_users` e tabela `admin_recovery_codes`. Só acrescenta; não altera dados |
+| `apps/api/alembic/versions/0012_*.py` | Colunas do 2FA em `admin_users` e tabela `admin_recovery_codes`. Só acrescenta; não altera dados |
 | `apps/api/app/core/config.py` | `TOTP_ENCRYPTION_KEY` |
 | `apps/api/app/modules/auth/` | `models`, `schemas`, `service`, `router`, `rate_limit` e novo `totp.py` |
 | `apps/api/app/cli.py` | `disable-2fa` |

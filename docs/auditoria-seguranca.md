@@ -1,5 +1,7 @@
 # Relatório de auditoria e preparação para produção
 
+**Este é o retrato da Etapa 7.** O que mudou desde então está em [etapa-9g-seguranca-e-testes.md](etapa-9g-seguranca-e-testes.md).
+
 Etapa 7, 26/12/2026. Tudo foi testado localmente. Nenhuma VPS, domínio, serviço ou conta externa foi usado, e nada foi implantado.
 
 **Conclusão:** as falhas graves encontradas foram corrigidas e testadas. O sistema está pronto para uma implantação de teste por uma pessoa, desde que os riscos abaixo sejam aceitos e exista cópia dos backups fora da VPS.
