@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
 # Cria o .env.production com senhas aleatórias. Uso: gerar-env.sh ofertas.seudominio.com.br
+# Em uma instalação existente, só acrescenta chaves novas: gerar-env.sh --completar
 source "$(dirname "$0")/comum.sh"
 domain=${1:-}
+if [ "$domain" = --completar ]; then
+  require_env
+  for name in CONNECTIONS_KEY TOTP_ENCRYPTION_KEY; do
+    [ -z "$(setting "$name")" ] || continue
+    # A última linha vale: uma vazia, mais acima, não atrapalha.
+    printf '\n%s=%s\n' "$name" "$(openssl rand -hex 32)" >> "$ENV_FILE"
+    info "Acrescentada: $name"
+  done
+  info "Arquivo completo. As senhas atuais não mudaram."
+  exit 0
+fi
 [[ $domain =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] ||
   fail "Informe o domínio, sem https://. Ex.: gerar-env.sh ofertas.seudominio.com.br"
 [ ! -e "$ENV_FILE" ] || fail "$ENV_FILE já existe. Senhas novas não abririam o banco atual; nada foi alterado."

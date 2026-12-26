@@ -16,6 +16,14 @@ Do produto à publicação, na ordem. Para instalar, veja [instalacao-windows.md
 
 O **Painel** resume tudo e diz de onde vem cada número.
 
+## Proteja o login
+
+Em **Segurança**, ative a verificação em duas etapas. Além da senha, o painel passa a pedir um código do seu celular.
+
+1. Instale um aplicativo gratuito, como Google Authenticator ou Microsoft Authenticator.
+2. Em **Segurança**, digite a senha, leia o QR Code e confirme com o código que aparecer.
+3. Guarde os 10 códigos de recuperação longe do celular. Eles aparecem uma única vez.
+
 ## O que o sistema nunca faz sozinho
 
 - Publicar algo que você não confirmou.
@@ -32,7 +40,7 @@ O **Painel** resume tudo e diz de onde vem cada número.
 | Depois de cada publicação | Abra o perfil e confira |
 | Depois de restaurar uma cópia | Confira o perfil, ligue a publicação de novo e refaça os agendamentos |
 
-Guarde também o arquivo `.env`, em lugar separado da cópia. Sem ele, será preciso conectar as redes de novo.
+Guarde também o arquivo `.env`, em lugar separado da cópia. Sem ele, será preciso conectar as redes de novo e entrar com um código de recuperação.
 
 ## Quando algo der errado
 
@@ -43,8 +51,11 @@ Guarde também o arquivo `.env`, em lugar separado da cópia. Sem ele, será pre
 | "Perdeu o horário" | O computador estava desligado. Prepare um novo envio |
 | "O acesso da conta não vale mais" | Conecte de novo em **Conexões** |
 | Vídeo parado na fila | Veja **Serviços**; o worker precisa estar no ar |
+| "Código inválido ou já usado" | Espere o próximo código. Se continuar, acerte a hora do celular e do computador e reinicie o computador |
+| Perdi o celular | Entre com um código de recuperação. Em **Segurança**, desligue a verificação e ative de novo no aparelho novo |
+| Perdi o celular e os códigos | `docker compose exec api python -m app.cli disable-2fa` |
 | Esqueci a senha do painel | `docker compose exec api python -m app.cli reset-password` |
 
 Mais problemas comuns no [guia de instalação](instalacao-windows.md#problemas-comuns).
 
-**Nunca envie a ninguém, nem em conversas de suporte:** o arquivo `.env`, a senha das cópias ou as chaves dos aplicativos da Meta e da TikTok.
+**Nunca envie a ninguém, nem em conversas de suporte:** o arquivo `.env`, a senha das cópias, o QR Code, os códigos de recuperação ou as chaves dos aplicativos da Meta e da TikTok.

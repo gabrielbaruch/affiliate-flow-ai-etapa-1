@@ -18,6 +18,7 @@ const SECTIONS = [
   ["/conexoes", "Conexões"],
   ["/categorias", "Categorias"],
   ["/historico", "Histórico"],
+  ["/seguranca", "Segurança"],
   ["/dashboard", "Serviços"],
 ] as const;
 

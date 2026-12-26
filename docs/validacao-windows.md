@@ -82,7 +82,7 @@ docker compose cp .\videos-backup\. worker:/srv/videos
 - [ ] `docker compose stop` e `docker compose up -d --wait` mantêm os dados
 - [ ] Reiniciar o Windows sem parar o sistema: ao abrir o Docker Desktop, ele volta sozinho
 - [ ] Suspender por 10 minutos e retomar: o painel responde e um vídeo novo é gerado
-- [ ] Hora certa depois de suspender. A diferença entre as duas linhas deve ser de poucos segundos (importante para o futuro 2FA):
+- [ ] Hora certa depois de suspender. A diferença entre as duas linhas deve ser de poucos segundos (importante para a verificação em duas etapas):
 
 ```powershell
 [DateTime]::UtcNow.ToString('HH:mm:ss'); docker compose exec api date -u +%H:%M:%S

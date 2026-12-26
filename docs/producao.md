@@ -218,7 +218,13 @@ As versões estão fixas (`uv.lock`, `package-lock.json` e tags das imagens). Na
 cd /opt/affiliate-flow && sudo scripts/vps/atualizar.sh
 ```
 
-Ele faz backup, baixa a versão nova, constrói, troca os containers e verifica o resultado. Há alguns segundos fora do ar. Se falhar, **ele não volta sozinho**: mostra os três comandos que devolvem a versão e os dados de antes.
+Se a versão nova usar uma chave que falta no `.env.production`, acrescente-a depois, sem mudar as senhas, e suba de novo:
+
+```bash
+sudo scripts/vps/gerar-env.sh --completar && sudo scripts/vps/compose.sh up -d --wait
+```
+
+O `atualizar.sh` faz backup, baixa a versão nova, constrói, troca os containers e verifica o resultado. Há alguns segundos fora do ar. Se falhar, **ele não volta sozinho**: mostra os três comandos que devolvem a versão e os dados de antes.
 
 Para conferir vulnerabilidades antes de publicar uma versão, no computador de desenvolvimento:
 
@@ -247,6 +253,7 @@ O Docker reinicia o serviço que **encerra**, não o que apenas fica "unhealthy"
 | Ver os logs | `sudo scripts/vps/compose.sh logs --tail 100 api worker nginx` |
 | Conferir tudo | `sudo scripts/vps/verificar.sh` |
 | Trocar a senha e encerrar as sessões | `sudo scripts/vps/compose.sh exec api python -m app.cli reset-password` |
+| Desligar a verificação em duas etapas, se perdeu o celular e os códigos | `sudo scripts/vps/compose.sh exec api python -m app.cli disable-2fa` |
 | Parar, mantendo os dados | `sudo scripts/vps/compose.sh down` |
 
 `compose.sh down -v` **apaga todos os dados**.

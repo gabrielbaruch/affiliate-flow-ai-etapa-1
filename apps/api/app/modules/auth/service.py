@@ -26,7 +26,7 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def _hash_token(token: str) -> str:
+def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -69,7 +69,7 @@ def open_session(db: Session, admin: AdminUser, settings: Settings) -> str:
     db.add(
         AdminSession(
             admin_id=admin.id,
-            token_hash=_hash_token(token),
+            token_hash=hash_token(token),
             created_at=now,
             last_seen_at=now,
             expires_at=now + timedelta(hours=settings.session_absolute_hours),
@@ -80,7 +80,7 @@ def open_session(db: Session, admin: AdminUser, settings: Settings) -> str:
 
 
 def resolve_session(db: Session, token: str, settings: Settings) -> AdminUser | None:
-    session = db.scalar(select(AdminSession).where(AdminSession.token_hash == _hash_token(token)))
+    session = db.scalar(select(AdminSession).where(AdminSession.token_hash == hash_token(token)))
     if session is None:
         return None
     now = datetime.now(UTC)
@@ -95,7 +95,7 @@ def resolve_session(db: Session, token: str, settings: Settings) -> AdminUser | 
 
 
 def close_session(db: Session, token: str) -> None:
-    db.execute(delete(AdminSession).where(AdminSession.token_hash == _hash_token(token)))
+    db.execute(delete(AdminSession).where(AdminSession.token_hash == hash_token(token)))
     db.commit()
 
 

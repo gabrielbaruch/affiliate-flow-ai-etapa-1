@@ -26,7 +26,8 @@ export type ChangeEvent = {
     | "category"
     | "connection"
     | "publication"
-    | "integration";
+    | "integration"
+    | "security";
   entity_label: string;
   product_id: string | null;
   action: "created" | "updated" | "deleted" | "restored" | "values_confirmed" | "revoked";
@@ -83,6 +84,9 @@ const TITLES: Record<string, string> = {
   "publication.created": "Publicação pedida",
   "publication.updated": "Situação da publicação alterada",
   "integration.updated": "Integração alterada",
+  "security.created": "Verificação em duas etapas ativada",
+  "security.updated": "Códigos de recuperação alterados",
+  "security.deleted": "Verificação em duas etapas desligada",
 };
 
 const FIELDS: Record<string, string> = {
@@ -140,6 +144,7 @@ const FIELDS: Record<string, string> = {
   publishing_enabled: "Publicação por API",
   scheduling_enabled: "Agendamento",
   validated: "Conta validada",
+  recovery_left: "Códigos de recuperação restantes",
 };
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {

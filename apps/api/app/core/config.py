@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Serviço local de narração. Vazio desliga a voz; o resto continua funcionando.
     voice_url: str = ""
 
+    # Cifra a chave do aplicativo autenticador. Vazia, a verificação em duas etapas não liga.
+    totp_encryption_key: SecretStr = SecretStr("")
+
     # Conexões com redes sociais. Sem os dados do aplicativo de uma rede, ela fica desligada.
     # 64 caracteres hexadecimais. Cifra os acessos; não fica no banco nem no backup.
     connections_key: SecretStr = SecretStr("")

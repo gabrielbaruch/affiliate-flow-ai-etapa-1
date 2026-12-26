@@ -74,7 +74,7 @@ def clean_state(owner_engine):
                 " video_jobs, videos, content_versions, contents,"
                 " media_license_proofs, media_products, media_assets,"
                 " affiliate_links, products, categories,"
-                " admin_sessions, admin_users"
+                " admin_recovery_codes, admin_sessions, admin_users"
             )
         )
     redis = get_redis()

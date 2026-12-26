@@ -53,7 +53,7 @@ Não há separação por cliente ou usuário (multi-tenant), porque o sistema te
 3. A cada segundo o worker grava o andamento. Se a tarefa foi cancelada, ele encerra o FFmpeg.
 4. Uma rotina por minuto marca como falha a tarefa sem sinal há 3 minutos e reenvia a que ficou esquecida na fila.
 
-O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lock`. O formato de cada arquivo é imposto pela assinatura e só arquivos locais podem ser abertos, então um arquivo disfarçado não faz o FFmpeg acessar outro endereço. `app/modules/video/renderer.py` não conhece banco nem fila.
+O FFmpeg 9.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lock`. O formato de cada arquivo é imposto pela assinatura e só arquivos locais podem ser abertos, então um arquivo disfarçado não faz o FFmpeg acessar outro endereço. `app/modules/video/renderer.py` não conhece banco nem fila.
 
 `app/modules/studio` escreve o roteiro por estilo, só com dados do cadastro, e escolhe cenas pelo tempo. `app/modules/voice` é o adaptador de narração: um provedor novo implementa `VoiceProvider` e entra em `registry.py`. O serviço `apps/voz` é separado por causa da licença GPL e não tem saída para a internet; `VOICE_URL` vazio desliga a voz.
 

@@ -947,7 +947,7 @@ def test_migration_goes_back_and_forth(api, net, prepared):
         with get_engine().connect() as connection:
             kinds = connection.scalars(text("SELECT DISTINCT entity_type FROM change_events"))
             assert not {"publication", "integration"} & set(kinds)
-        assert api.get(f"/api/v1/post-drafts/{post['id']}").json()["status"] == "approved"
     finally:
         assert run_alembic("upgrade", "head").returncode == 0
+    assert api.get(f"/api/v1/post-drafts/{post['id']}").json()["status"] == "approved"
     assert api.get("/api/v1/connections").json()[0]["connections"][0]["validated_at"] is None

@@ -63,6 +63,8 @@ const FIELD_LABELS: Record<string, string> = {
   evidence_note: "Registro",
   evidence_confirmed: "Confirmação",
   scheduled_for: "Horário",
+  password: "Senha",
+  code: "Código",
   voice: "Voz",
   voice_speed: "Velocidade da fala",
 };

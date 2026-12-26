@@ -14,9 +14,10 @@ dependencies = [
     "pillow>=13,<14",
     "pydantic-settings>=2.16,<3",
     "python-multipart>=0.0.20,<1",
+    "segno>=1.6,<2",
     "sqlalchemy>=2.1,<2.2",
     "uvicorn[standard]>=0.58,<0.59",
-    "imageio-ffmpeg>=0.6,<0.7",
+    "imageio-ffmpeg>=0.8.2,<0.9",
 ]
 
 [dependency-groups]

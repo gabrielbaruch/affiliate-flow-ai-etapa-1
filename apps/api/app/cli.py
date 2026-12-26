@@ -1,14 +1,15 @@
-"""Comandos administrativos: python -m app.cli create-admin | reset-password"""
+"""Comandos administrativos: python -m app.cli create-admin | reset-password | disable-2fa"""
 
 import argparse
 import getpass
 import sys
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
+from sqlalchemy.orm import Session
 
 from app.core import models  # noqa: F401  (registra todos os modelos)
 from app.core.database import get_sessionmaker
-from app.modules.auth import service
+from app.modules.auth import service, two_factor
 from app.modules.auth.passwords import WeakPasswordError
 
 
@@ -21,6 +22,15 @@ def _read_password(from_stdin: bool) -> str:
     return password
 
 
+def _disable_two_factor(db: Session) -> None:
+    print("Use só se perdeu o celular e os códigos de recuperação. O login pedirá só a senha.")
+    if input("Digite DESLIGAR para continuar: ").strip() != "DESLIGAR":
+        raise SystemExit("Nada foi alterado.")
+    if not two_factor.disable_from_terminal(db):
+        raise SystemExit("A verificação em duas etapas não está ativa.")
+    print("Desligada. Todas as sessões foram encerradas.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -29,6 +39,7 @@ def main(argv: list[str] | None = None) -> None:
     reset = commands.add_parser("reset-password", help="troca a senha e encerra as sessões")
     for command in (create, reset):
         command.add_argument("--password-stdin", action="store_true", help="lê a senha do stdin")
+    commands.add_parser("disable-2fa", help="desliga a verificação em duas etapas")
     args = parser.parse_args(argv)
 
     try:
@@ -38,6 +49,8 @@ def main(argv: list[str] | None = None) -> None:
                 email = TypeAdapter(EmailStr).validate_python(raw_email.strip())
                 admin = service.create_admin(db, email, _read_password(args.password_stdin))
                 print(f"Administrador criado: {admin.email}")
+            elif args.command == "disable-2fa":
+                _disable_two_factor(db)
             else:
                 service.reset_password(db, _read_password(args.password_stdin))
                 print("Senha alterada. Todas as sessões foram encerradas.")

@@ -84,6 +84,32 @@ button.secondary {
   width: 100%;
 }
 
+.login button + button {
+  margin-top: 0.75rem;
+}
+
+.security-form {
+  max-width: 26rem;
+}
+
+/* Fundo branco nos dois temas: sem ele, a câmera não lê o código. */
+.qr-code {
+  display: block;
+  width: 15rem;
+  max-width: 100%;
+  margin: 1rem 0;
+  background: #fff;
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem;
+  max-width: 34rem;
+  padding: 0;
+  list-style: none;
+}
+
 .form-error,
 .fail {
   color: var(--danger);

@@ -20,6 +20,7 @@ def test_migrations_are_reversible(owner_engine):
     finally:
         assert run_alembic("upgrade", "head").returncode == 0
     assert set(inspect(owner_engine).get_table_names()) == {
+        "admin_recovery_codes",
         "admin_sessions",
         "admin_users",
         "affiliate_links",

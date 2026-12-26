@@ -1,11 +1,12 @@
 # AFFILIATE FLOW AI
 
-Etapa 9G: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, estúdio de vídeos verticais com voz local, legendas sincronizadas e FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, conexão oficial com Instagram e TikTok e central de publicação com agenda (desligadas por padrão, ainda não validadas com conta real), página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: só acessa as redes que você conectar, não faz scraping, não gera links e só publica o que você confirmar, um envio por vez. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
+Etapa 9H: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, estúdio de vídeos verticais com voz local, legendas sincronizadas e FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, conexão oficial com Instagram e TikTok e central de publicação com agenda (desligadas por padrão, ainda não validadas com conta real), página pública de ofertas, e resultados com registro manual, gráficos e CSV. O login aceita verificação em duas etapas. Roda localmente, sem API paga: só acessa as redes que você conectar, não faz scraping, não gera links e só publica o que você confirmar, um envio por vez. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
 
 - **Como usar, do produto à publicação: [docs/guia-de-uso.md](docs/guia-de-uso.md)**
 - **Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
 - **Instalação em VPS Linux: [docs/producao.md](docs/producao.md)**
-- **Segurança, testes e riscos atuais: [docs/etapa-9g-seguranca-e-testes.md](docs/etapa-9g-seguranca-e-testes.md)**
+- **Segurança, testes e riscos: [docs/etapa-9g-seguranca-e-testes.md](docs/etapa-9g-seguranca-e-testes.md)**
+- **Verificação em duas etapas e FFmpeg 9: [docs/etapa-9h-2fa-e-ffmpeg.md](docs/etapa-9h-2fa-e-ffmpeg.md)**
 - Auditoria da Etapa 7 e custos de hospedagem: [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md)
 
 ## Início rápido (PowerShell)

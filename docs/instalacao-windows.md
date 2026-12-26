@@ -35,7 +35,7 @@ Crie o `.env` com senhas aleatórias:
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-O script não sobrescreve um `.env` existente. Não envie esse arquivo a ninguém.
+Em um `.env` existente, o script só acrescenta chaves novas que faltam; as senhas não mudam. Não envie esse arquivo a ninguém.
 
 ## 3. Subir o sistema
 
@@ -72,6 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 | Parar, mantendo os dados | `docker compose down` |
 | Subir de novo | `docker compose up -d --wait` |
 | Trocar a senha e encerrar as sessões | `docker compose exec api python -m app.cli reset-password` |
+| Desligar a verificação em duas etapas, se perdeu o celular e os códigos | `docker compose exec api python -m app.cli disable-2fa` |
 | Abrir o banco | `docker compose exec postgres psql -U postgres -d affiliate_flow` |
 | Aplicar alterações no worker | `docker compose restart worker` |
 | Atualizar após mudar dependências ou configuração | `docker compose up -d --build --wait` |
@@ -96,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\backup.ps1
 - O arquivo vai para `copias-affiliate-flow`, na sua pasta de usuário. Para outro lugar, acrescente `-Pasta D:\copias`.
 - O sistema continua funcionando durante a cópia, e o arquivo é aberto e conferido antes de aparecer como pronto.
 - Nenhuma cópia antiga é apagada. Apague você as que não quiser mais e guarde ao menos uma fora do computador.
-- O `.env` não entra na cópia. Para voltar em outro computador, instale normalmente e restaure: um `.env` novo serve, mas as contas de redes sociais precisarão ser conectadas de novo.
+- O `.env` não entra na cópia. Para voltar em outro computador, instale normalmente e restaure: um `.env` novo serve, mas será preciso conectar de novo as redes sociais e, com a verificação em duas etapas ligada, entrar com um código de recuperação.
 
 Para conferir uma cópia sem mudar nada, troque pelo nome do seu arquivo:
 
@@ -124,9 +125,15 @@ Arquivos `backup.dump` feitos à mão em etapas anteriores continuam válidos; o
 
 Seus dados ficam em volumes do Docker, fora da pasta do projeto.
 
-1. Extraia o ZIP novo em outra pasta e copie para ela o arquivo `.env` da pasta antiga. Não rode o `setup.ps1`: senhas novas não abririam o banco existente.
-2. Com o sistema **ainda no ar**, abra o PowerShell na pasta nova e faça a cópia de segurança com o `backup.ps1`, como acima.
-3. Na pasta nova, suba o sistema. As migrações são aplicadas sozinhas, também se você pular uma etapa:
+1. Extraia o ZIP novo em outra pasta e copie para ela o arquivo `.env` da pasta antiga. **Copie antes de rodar qualquer script:** sem o arquivo antigo, senhas novas seriam criadas e não abririam o banco.
+2. Acrescente ao `.env` as chaves que a versão nova usa:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+   ```
+
+3. Com o sistema **ainda no ar**, abra o PowerShell na pasta nova e faça a cópia de segurança com o `backup.ps1`, como acima.
+4. Na pasta nova, suba o sistema. As migrações são aplicadas sozinhas, também se você pular uma etapa:
 
    ```powershell
    docker compose up -d --build --wait

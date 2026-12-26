@@ -465,7 +465,8 @@ def test_migration_goes_back_and_forth(api, networks, make_product):
         result = run_alembic("downgrade", "0009")
         assert result.returncode == 0, result.stderr
         assert rows("SELECT id FROM change_events WHERE entity_type = 'connection'") == []
-        assert api.get(f"/api/v1/products/{product['id']}").status_code == 200
+        assert len(rows("SELECT id FROM products")) == 1
     finally:
         assert run_alembic("upgrade", "head").returncode == 0
+    assert api.get(f"/api/v1/products/{product['id']}").status_code == 200
     assert network(api, "tiktok")["connections"] == []

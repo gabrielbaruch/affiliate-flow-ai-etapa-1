@@ -1,5 +1,7 @@
 # Etapa 9G: segurança, testes e documentação
 
+> **Retrato da etapa.** O 2FA e a troca do FFmpeg, pendentes aqui, foram feitos depois: [etapa-9h-2fa-e-ffmpeg.md](etapa-9h-2fa-e-ffmpeg.md).
+
 Revisão final da Etapa 9, 26/12/2026. **Tudo foi testado com redes simuladas. Nenhuma conta real foi conectada e nada foi publicado.** O sistema mostra as contas como não validadas até você fazer o primeiro teste.
 
 ## O que a revisão encontrou e corrigiu

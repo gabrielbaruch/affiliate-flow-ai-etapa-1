@@ -27,6 +27,7 @@ class EntityType(StrEnum):
     CONNECTION = "connection"
     PUBLICATION = "publication"
     INTEGRATION = "integration"
+    SECURITY = "security"
 
 
 class Action(StrEnum):

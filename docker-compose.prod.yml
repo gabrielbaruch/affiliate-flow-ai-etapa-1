@@ -114,6 +114,7 @@ services:
       - --timeout-graceful-shutdown=20
     environment:
       <<: [*api-env, *social-env]
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
     # Arquivos enviados passam por /tmp antes de irem para o banco.
     tmpfs: ["/tmp:size=512m"]
     volumes:

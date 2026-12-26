@@ -1,6 +1,6 @@
 # Propostas: 2FA e FFmpeg
 
-Nada disto foi implementado: aguarda a sua decisão. As duas mudanças são independentes.
+> **As duas foram aprovadas e feitas em 26/12/2026.** Como ficou: [etapa-9h-2fa-e-ffmpeg.md](etapa-9h-2fa-e-ffmpeg.md). Este texto é a proposta original.
 
 # 1. Autenticação em dois fatores (TOTP)
 
