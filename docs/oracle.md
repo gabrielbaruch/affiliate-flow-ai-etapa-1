@@ -155,7 +155,7 @@ Com esse arquivo e o `.env.production` guardado, dá para refazer tudo em outro 
 
 | O que aparece | O que fazer |
 |---|---|
-| "Out of host capacity" | Tente de novo em outro horário, ou com 1 OCPU |
+| "Out of host capacity" | Tente de novo em outro horário, com outro **Availability domain**, se houver, ou com 1 OCPU (os vídeos demoram mais) |
 | `Connection timed out` no `ssh` | Confira o IP e se o servidor está **Running** |
 | `Permission denied (publickey)` | Confira se usou `-i $HOME\.ssh\oracle` e o usuário `ubuntu` |
 | "ainda não aponta para lugar nenhum" | Confira o nome e o IP no DuckDNS e espere alguns minutos |
