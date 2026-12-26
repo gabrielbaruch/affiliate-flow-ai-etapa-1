@@ -18,8 +18,10 @@ from app.modules.products.models import Product
 from app.modules.products.service import get_active_product
 from app.modules.video.models import Video
 from app.modules.video.schemas import VideoCreate, VideoSpec, VideoUpdate
+from app.modules.video.speech import fit_to_voice
 from app.modules.video.storyboard import build_scenes
 from app.modules.video.templates import TEMPLATES
+from app.modules.voice.base import VoiceError
 
 # Folga para arredondamentos na duração do áudio.
 NARRATION_SLACK_SECONDS = 0.2
@@ -120,16 +122,14 @@ def _br(value: float) -> str:
     return f"{value:.1f}".replace(".", ",")
 
 
-def _find_issues(product: Product, spec: VideoSpec) -> list[Issue]:
+def _find_issues(facts: str, spec: VideoSpec) -> list[Issue]:
     """Mesma verificação da fábrica de conteúdo, sobre o que aparece escrito no vídeo."""
     texts = {}
     for number, scene in enumerate(spec.scenes, start=1):
         texts[f"scenes.{number}.text"] = scene.text
         texts[f"scenes.{number}.caption"] = scene.caption
     issues = [
-        issue
-        for issue in find_issues(texts, [], build_brief(product).facts)
-        if issue.kind is not IssueKind.DISCLOSURE
+        issue for issue in find_issues(texts, [], facts) if issue.kind is not IssueKind.DISCLOSURE
     ]
     if not spec.disclosure:
         issues.append(
@@ -141,6 +141,43 @@ def _find_issues(product: Product, spec: VideoSpec) -> list[Issue]:
             )
         )
     return issues
+
+
+def _facts(db: Session, product: Product, studio: dict | None) -> str:
+    """Fatos do produto e, em uma comparação, também os do outro."""
+    facts = build_brief(product).facts
+    other_id = ((studio or {}).get("inputs") or {}).get("compare_product_id")
+    if other_id is None:
+        return facts
+    try:
+        other = load_product(db, uuid.UUID(other_id))
+    except NotFoundError:
+        # Excluído: os números dele deixam de ter apoio no cadastro.
+        return facts
+    return f"{facts}\n{build_brief(other).facts}"
+
+
+def evidence_problem(item: MediaAsset) -> str | None:
+    """O antes e depois exige um documento anexado, mesmo em mídia própria."""
+    if item.license_expired or item.proof_sent_at is None:
+        return f"Anexe um comprovante a “{item.title}” na biblioteca de mídia."
+    return None
+
+
+def _style_problems(video: Video, spec: VideoSpec, media: dict) -> list[str]:
+    if video.style == "unboxing" and not spec.simulation:
+        return ["O unboxing simulado precisa do aviso “Simulação”."]
+    if video.style != "before_after":
+        return []
+    inputs = video.studio["inputs"]
+    problems = []
+    for moment, field in (("antes", "before_media_id"), ("depois", "after_media_id")):
+        item = media.get(uuid.UUID(inputs[field]))
+        if item is None:
+            problems.append(f"O vídeo não usa mais o registro de {moment} que você comprovou.")
+        elif problem := evidence_problem(item):
+            problems.append(problem)
+    return problems
 
 
 def _describe(issues: list[Issue]) -> str:
@@ -164,8 +201,8 @@ def get_state(db: Session, video_id: uuid.UUID) -> VideoState:
         raise NotFoundError("Vídeo não encontrado.")
     spec = VideoSpec.model_validate(video.spec)
     media = load_media(db, spec)
-    issues = _find_issues(video.product, spec)
-    problems = media_problems(spec, media)
+    issues = _find_issues(_facts(db, video.product, video.studio), spec)
+    problems = media_problems(spec, media) + _style_problems(video, spec, media)
     if issues and video.claims_confirmed_at is None:
         problems.append("Há textos com alertas. Corrija ou confirme que pode comprovar.")
     return VideoState(video, spec, media, issues, problems)
@@ -174,8 +211,8 @@ def get_state(db: Session, video_id: uuid.UUID) -> VideoState:
 # --- escrita ---
 
 
-def _product(db: Session, product_id: uuid.UUID) -> Product:
-    get_active_product(db, product_id, lock=True)
+def load_product(db: Session, product_id: uuid.UUID, *, lock: bool = False) -> Product:
+    get_active_product(db, product_id, lock=lock)
     return db.scalar(
         select(Product)
         .where(Product.id == product_id)
@@ -207,8 +244,64 @@ def _record(
     )
 
 
+def usable_media(db: Session, product_id: uuid.UUID) -> list[MediaAsset]:
+    """Imagens e vídeos do produto com licença válida, na ordem de envio."""
+    media = [
+        item
+        for item in db.scalars(
+            select(MediaAsset)
+            .join(media_products, media_products.c.media_id == MediaAsset.id)
+            .where(
+                media_products.c.product_id == product_id,
+                MediaAsset.kind.in_(("image", "video")),
+                MediaAsset.deleted_at.is_(None),
+            )
+            .order_by(MediaAsset.created_at, MediaAsset.id)
+        )
+        if not item.license_expired
+    ]
+    for item in media:
+        fill_details(db, item)
+    return [item for item in media if item.kind == "image" or item.duration_ms]
+
+
+def insert_video(
+    db: Session, actor: AdminUser, product: Product, title: str, spec: VideoSpec, **values
+) -> Video:
+    """Grava a primeira versão. Quem chama travou o produto e confirma a transação."""
+    video = Video(
+        id=uuid.uuid4(),
+        product_id=product.id,
+        title=title[:200],
+        spec=spec.model_dump(mode="json"),
+        revision=1,
+        search_text=fold(f"{title} {product.name}"),
+        **values,
+    )
+    db.add(video)
+    db.flush()
+    _record(db, actor, video, Action.CREATED, (None, 1))
+    return video
+
+
+def list_versions(db: Session, video: Video) -> list[Video]:
+    if video.version_group is None:
+        return []
+    return list(
+        db.scalars(
+            select(Video)
+            .where(
+                Video.version_group == video.version_group,
+                Video.id != video.id,
+                Video.deleted_at.is_(None),
+            )
+            .order_by(Video.version_label)
+        )
+    )
+
+
 def create_video(db: Session, actor: AdminUser, data: VideoCreate) -> uuid.UUID:
-    product = _product(db, data.product_id)
+    product = load_product(db, data.product_id, lock=True)
     version = None
     if data.content_id:
         version = db.scalar(
@@ -226,43 +319,22 @@ def create_video(db: Session, actor: AdminUser, data: VideoCreate) -> uuid.UUID:
         )
         if version is None:
             raise FieldError("content_id", "Conteúdo não encontrado neste produto.")
-    media = [
-        item
-        for item in db.scalars(
-            select(MediaAsset)
-            .join(media_products, media_products.c.media_id == MediaAsset.id)
-            .where(
-                media_products.c.product_id == product.id,
-                MediaAsset.kind.in_(("image", "video")),
-                MediaAsset.deleted_at.is_(None),
-            )
-            .order_by(MediaAsset.created_at, MediaAsset.id)
-        )
-        if not item.license_expired
-    ]
-    for item in media:
-        fill_details(db, item)
-    media = [item for item in media if item.kind == "image" or item.duration_ms]
-
+    media = usable_media(db, product.id)
     template = TEMPLATES[data.template]
     spec = VideoSpec(
         template=data.template, scenes=build_scenes(product.name, version, media, template)
     )
     title = version.title if version else product.name
-    video = Video(
-        id=uuid.uuid4(),
-        product_id=product.id,
+    video = insert_video(
+        db,
+        actor,
+        product,
+        title,
+        spec,
         content_id=data.content_id,
-        title=title,
-        spec=spec.model_dump(mode="json"),
-        revision=1,
         # O texto é o mesmo que o usuário já confirmou no conteúdo.
         claims_confirmed_at=version.claims_confirmed_at if version else None,
-        search_text=fold(f"{title} {product.name}"),
     )
-    db.add(video)
-    db.flush()
-    _record(db, actor, video, Action.CREATED, (None, 1))
     db.commit()
     return video.id
 
@@ -298,14 +370,22 @@ def _check_references(db: Session, spec: VideoSpec) -> None:
 
 
 def update_video(db: Session, actor: AdminUser, video_id: uuid.UUID, data: VideoUpdate) -> None:
+    # A voz pode levar alguns segundos: mede antes de travar o registro.
+    try:
+        wanted = fit_to_voice(data.spec)
+    except VoiceError as exc:
+        raise FieldError("voice", f"{exc} Para salvar assim mesmo, desligue a voz.") from exc
     video = lock_video(db, video_id)
     if video.revision != data.base_revision:
         raise ConflictError(
             f"Este vídeo já está na versão {video.revision}. Recarregue a página antes de salvar."
         )
-    _check_references(db, data.spec)
-    spec = data.spec.model_dump(mode="json")
-    issues = _find_issues(_product(db, video.product_id), data.spec)
+    _check_references(db, wanted)
+    if video.style == "unboxing" and not wanted.simulation:
+        raise FieldError("simulation", "O unboxing simulado precisa do aviso “Simulação”.")
+    spec = wanted.model_dump(mode="json")
+    product = load_product(db, video.product_id)
+    issues = _find_issues(_facts(db, product, video.studio), wanted)
     if issues and not data.claims_confirmed:
         raise FieldError(
             "claims_confirmed",
@@ -313,12 +393,13 @@ def update_video(db: Session, actor: AdminUser, video_id: uuid.UUID, data: Video
             " Corrija ou confirme que pode comprovar o que escreveu.",
         )
     confirmed_at = datetime.now(UTC) if issues else None
-    if (data.title, spec) != (video.title, video.spec):
+    # Vídeos de etapas anteriores não têm as opções novas: compara com os padrões delas.
+    current = VideoSpec.model_validate(video.spec).model_dump(mode="json")
+    if (data.title, spec) != (video.title, current):
         video.title = data.title
         video.spec = spec
         video.revision += 1
-        product_name = db.scalar(select(Product.name).where(Product.id == video.product_id))
-        video.search_text = fold(f"{data.title} {product_name}")
+        video.search_text = fold(f"{data.title} {product.name}")
         _record(db, actor, video, Action.UPDATED, (video.revision - 1, video.revision))
         video.claims_confirmed_at = confirmed_at
     elif issues and video.claims_confirmed_at is None:

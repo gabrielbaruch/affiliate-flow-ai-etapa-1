@@ -90,12 +90,12 @@ def _texts(content: ContentVersion) -> list[tuple[str, str]]:
     return texts
 
 
-def _seconds(text: str, caption: str) -> float:
+def reading_seconds(text: str, caption: str) -> float:
     wanted = 1 + len(text + caption) / CHARS_PER_SECOND
     return min(max(round(wanted * 2) / 2, 3), 30)
 
 
-def _fit(media: MediaAsset, template: Template) -> str:
+def fit_mode(media: MediaAsset, template: Template) -> str:
     """Preenche a moldura, a menos que isso corte demais a mídia."""
     if not media.width or not media.height:
         return "cover"
@@ -117,7 +117,7 @@ def build_scenes(
         texts += [("", "")] * min(len(media) - 1, MAX_SCENES - 1)
     if not texts:
         texts = [("", "")]
-    seconds = [_seconds(*pair) for pair in texts]
+    seconds = [reading_seconds(*pair) for pair in texts]
     if len(texts) > MAX_SCENES or sum(seconds) > MAX_SECONDS:
         raise FieldError(
             "content_id", "O roteiro é longo demais para um vídeo de até 3 minutos. Encurte-o."
@@ -132,7 +132,7 @@ def build_scenes(
                 seconds=duration,
                 text=text,
                 caption=caption,
-                fit=_fit(item, template) if item else "cover",
+                fit=fit_mode(item, template) if item else "cover",
             )
         )
     return scenes

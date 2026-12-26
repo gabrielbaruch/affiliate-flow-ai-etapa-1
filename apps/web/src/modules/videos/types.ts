@@ -2,6 +2,23 @@ import type { Issue } from "@/modules/content/types";
 import type { Media } from "@/modules/media/types";
 import type { Platform } from "@/modules/products/types";
 
+export const MOVES = {
+  zoom_in: "Aproximar",
+  zoom_out: "Afastar",
+  pan_left: "Para a esquerda",
+  pan_right: "Para a direita",
+  pan_up: "Para cima",
+  detail: "Ir ao detalhe",
+} as const;
+export const TRANSITIONS = {
+  cut: "Corte seco",
+  fade: "Fusão",
+  slide_left: "Deslizar para o lado",
+  slide_up: "Deslizar para cima",
+  zoom: "Zoom",
+  circle: "Círculo",
+} as const;
+
 export type Scene = {
   media_id: string | null;
   seconds: number;
@@ -11,6 +28,8 @@ export type Scene = {
   motion: boolean;
   clip_start: number;
   clip_volume: number;
+  move: keyof typeof MOVES;
+  transition: keyof typeof TRANSITIONS;
 };
 
 export type VideoSpec = {
@@ -21,6 +40,13 @@ export type VideoSpec = {
   narration_volume: number;
   soundtrack_id: string | null;
   soundtrack_volume: number;
+  voice: string | null;
+  voice_speed: number;
+  caption_style: "block" | "words";
+  pace: "calm" | "dynamic";
+  effects: boolean;
+  simulation: boolean;
+  resolution: 1080 | 720;
 };
 
 export type VideoTemplate = { key: string; label: string; description: string };
@@ -33,11 +59,15 @@ export type VideoListItem = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  style: string | null;
+  version_label: string | null;
   product: { id: string; name: string; platform: Platform };
 };
 
 export type VideoIssue = Omit<Issue, "field"> & { field: string };
 export type Video = VideoListItem & {
+  target_seconds: number | null;
+  versions: { id: string; title: string; version_label: string | null }[];
   spec: VideoSpec;
   media: Media[];
   issues: VideoIssue[];

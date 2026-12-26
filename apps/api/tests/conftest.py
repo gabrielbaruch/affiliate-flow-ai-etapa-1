@@ -10,6 +10,8 @@ from app.core.database import get_sessionmaker
 from app.core.redis import get_redis
 from app.modules.auth import service
 from app.modules.health.service import API_ROOT
+from app.modules.voice import registry
+from tests.fake_voice import FakeVoice
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "frase-longa-de-teste-42"
@@ -85,6 +87,14 @@ def video_dir(tmp_path, monkeypatch):
     folder.mkdir()
     monkeypatch.setattr(get_settings(), "video_dir", folder)
     return folder
+
+
+@pytest.fixture
+def voice(monkeypatch):
+    """Voz de mentira, no lugar do serviço real, que tem os próprios testes em apps/voz."""
+    fake = FakeVoice()
+    monkeypatch.setattr(registry, "_providers", [fake])
+    return fake
 
 
 @pytest.fixture

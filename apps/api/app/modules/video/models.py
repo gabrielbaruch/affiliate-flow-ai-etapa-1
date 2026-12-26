@@ -32,6 +32,11 @@ class Video(Base):
     revision: Mapped[int]
     claims_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     search_text: Mapped[str] = mapped_column(Text)
+    # Estúdio: estilo, dados informados na criação e versões do mesmo vídeo.
+    style: Mapped[str | None] = mapped_column(String(20))
+    studio: Mapped[dict | None] = mapped_column(JSONB)
+    version_group: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    version_label: Mapped[str | None] = mapped_column(String(3))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -89,6 +94,8 @@ class VideoJob(Base):
     height: Mapped[int | None]
     duration_ms: Mapped[int | None]
     has_sound: Mapped[bool | None]
+    # [texto, início, fim] de cada legenda, medidos na voz. Vazio nos vídeos sem voz.
+    captions: Mapped[list | None] = mapped_column(JSONB)
     file_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     video: Mapped[Video] = relationship(lazy="raise", viewonly=True)

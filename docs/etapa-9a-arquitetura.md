@@ -134,8 +134,8 @@ Adaptador pago exige três condições: credencial, chave de ativação no `.env
 |---|---|---|
 | 0007 | 9B | `import_batches`, `import_items`; em `products`: descrição, vendedor, avaliação, origem de cada campo |
 | 0008 | 9C | `link_conversions` |
-| 0009 | 9D | `social_connections`, `oauth_attempts` |
-| 0010 | 9E | Estilo, versão e voz em `videos` |
+| 0009 | 9E | Estilo, estúdio e versões em `videos`; legendas em `video_jobs` |
+| 0010 | 9D | `social_connections`, `oauth_attempts` |
 | 0011 | 9F | `publications`, `publication_attempts`, `integration_settings` |
 
 Regras de todas: só acrescentam; campo novo nasce vazio; ida e volta testadas sobre uma cópia da versão anterior. **Voltar atrás apaga os dados criados pela etapa**, então cada atualização começa com um backup.

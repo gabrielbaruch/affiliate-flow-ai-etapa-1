@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { ProductPicker } from "@/modules/products/product-picker";
 
-export function ProductChooser({ path }: { path: "/conteudos/novo" | "/videos/novo" | "/publicacoes/novo" }) {
+export function ProductChooser({ path }: { path: "/conteudos/novo" | "/videos/novo" | "/videos/estudio" | "/publicacoes/novo" }) {
   const router = useRouter();
   return (
     <ProductPicker

@@ -22,8 +22,9 @@ export default async function VideosPage({ searchParams }: { searchParams: Searc
       action={
         <>
           <Link href="/videos/tarefas">Tarefas e falhas</Link>
-          <Link className="button" href="/videos/novo">
-            Criar vídeo
+          <Link href="/videos/novo">Vídeo simples</Link>
+          <Link className="button" href="/videos/estudio">
+            Abrir estúdio
           </Link>
         </>
       }
@@ -68,6 +69,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Searc
                 <tr key={video.id}>
                   <td className="break">
                     <Link href={`/videos/${video.id}`}>{video.title}</Link>
+                    {video.version_label && ` (${video.version_label})`}
                   </td>
                   <td>
                     <Link href={`/produtos/${video.product.id}`}>{video.product.name}</Link>

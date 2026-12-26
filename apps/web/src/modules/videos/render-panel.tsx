@@ -78,7 +78,8 @@ export function RenderPanel({ video, initialJobs, unsaved }: Props) {
         </button>
       </div>
       <p className="hint">
-        A prévia sai rápido, em 540 × 960. O MP4 final tem 1080 × 1920 e 30 quadros por segundo.
+        A prévia sai rápido, em 540 × 960. O MP4 final tem{" "}
+        {video.spec.resolution === 720 ? "720 × 1280" : "1080 × 1920"} e 30 quadros por segundo.
       </p>
       {error && (
         <p className="form-error" role="alert">

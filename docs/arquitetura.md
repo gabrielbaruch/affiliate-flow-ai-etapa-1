@@ -5,7 +5,8 @@ navegador ──> web (Next.js :3000) ──/api──> api (FastAPI :8000) ─�
                                                │                        ▲
                                                ├──> Redis ──> worker (Celery + FFmpeg)
                                                │                        │
-                                               └── volume video_files <─┘
+                                               ├── volume video_files <─┘
+                                               └──> voz (Piper :8001), também usada pelo worker
 ```
 
 O navegador usa só a origem do Next.js, que repassa `/api`. Por isso não há CORS, e o cookie fica na mesma origem.
@@ -23,7 +24,7 @@ O navegador usa só a origem do Next.js, que repassa `/api`. Por isso não há C
 ## Produção
 
 - `docker-compose.prod.yml` usa a mesma imagem da API e uma imagem compilada do frontend. O Nginx recebe tudo e envia `/api` direto à API.
-- Cinco redes: só `public` tem saída para a internet, e só o Nginx (e o certbot, quando roda) está nela.
+- Seis redes: só `public` tem saída para a internet, e só o Nginx (e o certbot, quando roda) está nela.
 - Containers com disco somente leitura, sem privilégios do Linux e com limite de memória e processos.
 - `app/core/http.py` conta os bytes de cada envio e só aceita arquivos grandes com sessão válida.
 - `apps/web/src/proxy.ts` cria a política de conteúdo, com um nonce por página. Por isso todas as telas são montadas a cada acesso.
@@ -51,6 +52,8 @@ Não há separação por cliente ou usuário (multi-tenant), porque o sistema te
 4. Uma rotina por minuto marca como falha a tarefa sem sinal há 3 minutos e reenvia a que ficou esquecida na fila.
 
 O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lock`. O formato de cada arquivo é imposto pela assinatura e só arquivos locais podem ser abertos, então um arquivo disfarçado não faz o FFmpeg acessar outro endereço. `app/modules/video/renderer.py` não conhece banco nem fila.
+
+`app/modules/studio` escreve o roteiro por estilo, só com dados do cadastro, e escolhe cenas pelo tempo. `app/modules/voice` é o adaptador de narração: um provedor novo implementa `VoiceProvider` e entra em `registry.py`. O serviço `apps/voz` é separado por causa da licença GPL e não tem saída para a internet; `VOICE_URL` vazio desliga a voz.
 
 ## Publicações e página pública
 

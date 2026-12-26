@@ -21,6 +21,7 @@ export function VideoSection({
           <li key={video.id}>
             <div>
               <Link href={`/videos/${video.id}`}>{video.title}</Link>
+              {video.version_label && ` (${video.version_label})`}
               <p className="muted">
                 Versão {video.revision}, {formatDateTime(video.updated_at)}
               </p>
@@ -33,7 +34,8 @@ export function VideoSection({
           <Link href={`/videos?product_id=${productId}`}>Ver todos os vídeos</Link>
         </p>
       )}
-      <Link href={`/videos/novo?product_id=${productId}`}>Criar vídeo para este produto</Link>
+      <Link href={`/videos/estudio?product_id=${productId}`}>Criar no estúdio</Link>{" "}
+      <Link href={`/videos/novo?product_id=${productId}`}>Montar vídeo simples</Link>
     </section>
   );
 }

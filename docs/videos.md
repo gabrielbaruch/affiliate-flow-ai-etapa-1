@@ -2,7 +2,9 @@
 
 ## Modo de produção com mídia local
 
-Em **Vídeos > Criar vídeo**, escolha o produto, um conteúdo salvo e o modelo. O sistema monta as cenas com:
+Para montar com roteiro, voz e estilo, veja o [estúdio](etapa-9e-estudio-de-video.md).
+
+Em **Vídeos > Vídeo simples**, escolha o produto, um conteúdo salvo e o modelo. O sistema monta as cenas com:
 
 - o gancho, as falas do roteiro e o CTA do conteúdo, sem escrever frases novas;
 - as imagens e os vídeos associados ao produto, com licença válida, na ordem de envio.
@@ -18,6 +20,10 @@ Todos são verticais, 9:16, com textos longe das áreas que os aplicativos cobre
 | Tela cheia | A mídia ocupa tudo; texto no alto e legenda embaixo |
 | Vitrine | Mídia em cartão sobre fundo claro |
 | Painel | Mídia em cima e textos em painel colorido |
+| Impacto | Tela cheia com texto em etiquetas amarelas |
+| Noite | Mídia em cartão sobre fundo escuro |
+
+Cada cena tem também o movimento da imagem e o modo de entrada. O ritmo dinâmico troca de enquadramento dentro da cena.
 
 ## Limites
 
@@ -34,8 +40,9 @@ Todos são verticais, 9:16, com textos longe das áreas que os aplicativos cobre
 
 ## Áudio
 
-- **Narração:** um áudio enviado por você. O sistema **não gera narração por IA**, porque não há provedor configurado. Se a narração for mais longa que as cenas, a geração é bloqueada; "Ajustar cenas à narração" corrige as durações.
-- **Legendas:** são o texto que você escreve em cada cena, com tempo proporcional ao tamanho. Não são sincronizadas palavra por palavra com a voz.
+- **Voz do sistema:** lê a legenda de cada cena ou, sem legenda, o texto na tela. Ao salvar, a fala redefine a duração das cenas.
+- **Narração gravada:** um áudio enviado por você, no lugar da voz do sistema. Se a narração for mais longa que as cenas, a geração é bloqueada; "Ajustar cenas à narração" corrige as durações.
+- **Legendas:** são o texto que você escreve em cada cena, Com a voz do sistema, seguem cada palavra falada; sem ela, o tempo é proporcional ao tamanho. Com narração gravada, também não são sincronizadas.
 - **Trilha:** só com licença comprovada, veja [conteudo-e-midia.md](conteudo-e-midia.md). Repete até o fim e abaixa durante a narração.
 - **Som dos clipes:** desligado por padrão. Ao ligar, confira se o clipe não tem música de terceiros.
 
@@ -45,7 +52,7 @@ Créditos exigidos pela licença aparecem na tarefa, para você copiar na public
 
 | | Prévia | MP4 final |
 |---|---|---|
-| Tamanho | 540 × 960 | 1080 × 1920 |
+| Tamanho | 540 × 960 | 1080 × 1920 ou 720 × 1280 |
 | Uso | conferir rápido | publicar |
 
 Os dois usam H.264, AAC e 30 quadros por segundo. Também é possível baixar as legendas em SRT.
@@ -62,4 +69,6 @@ Fica guardada só a prévia mais recente de cada vídeo. Os MP4 finais ficam at�
 
 - mídia excluída, danificada ou com licença vencida, conferida ao pedir e de novo ao gerar;
 - trilha sem comprovante;
+- voz do sistema fora do ar, quando o vídeo a usa;
+- antes e depois sem os dois registros comprovados;
 - textos com alertas não confirmados, nas mesmas regras da fábrica de conteúdo. Desligar o aviso "Publicidade" também pede confirmação.

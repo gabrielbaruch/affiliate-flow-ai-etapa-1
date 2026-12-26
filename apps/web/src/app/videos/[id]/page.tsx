@@ -5,16 +5,19 @@ import { requireAdmin } from "@/modules/auth/session";
 import type { Page } from "@/modules/products/types";
 import { ActionButton } from "@/modules/shell/action-button";
 import { AppShell } from "@/modules/shell/app-shell";
+import { Versions } from "@/modules/studio/versions";
+import type { VoiceStatus } from "@/modules/studio/types";
 import type { Video, VideoJob, VideoTemplate } from "@/modules/videos/types";
 import { VideoEditor } from "@/modules/videos/video-editor";
 
 export default async function VideoPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
   const id = encodeURIComponent((await params).id);
-  const [video, templates, jobs] = await Promise.all([
+  const [video, templates, jobs, voices] = await Promise.all([
     apiGet<Video>(`/videos/${id}`),
     apiGet<VideoTemplate[]>("/video-templates"),
     apiGet<Page<VideoJob>>(`/video-jobs?video_id=${id}&page_size=10`),
+    apiGet<VoiceStatus>("/voices"),
   ]);
 
   return (
@@ -52,7 +55,16 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       {video.deleted_at ? (
         <p className="notice">Vídeo excluído. Restaure para editar ou gerar.</p>
       ) : (
-        <VideoEditor key={video.id} video={video} templates={templates} jobs={jobs.items} />
+        <>
+          <Versions video={video} />
+          <VideoEditor
+            key={video.id}
+            video={video}
+            templates={templates}
+            jobs={jobs.items}
+            voices={voices}
+          />
+        </>
       )}
     </AppShell>
   );

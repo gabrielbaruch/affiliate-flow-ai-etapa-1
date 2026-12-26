@@ -55,6 +55,15 @@ const FIELD_LABELS: Record<string, string> = {
   evidence: "Evidência",
   product_id: "Produto",
   video_id: "Vídeo",
+  situation: "Situação",
+  compare_product_id: "Produto comparado",
+  compare_name: "Nome do produto comparado",
+  before_media_id: "Antes",
+  after_media_id: "Depois",
+  evidence_note: "Registro",
+  evidence_confirmed: "Confirmação",
+  voice: "Voz",
+  voice_speed: "Velocidade da fala",
 };
 
 function describe(detail: string | ApiError[] | undefined): string {

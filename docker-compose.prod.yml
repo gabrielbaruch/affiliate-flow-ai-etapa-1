@@ -22,6 +22,7 @@ x-api-image: &api-image
 x-api-env: &api-env
   APP_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  VOICE_URL: http://voz:8001
   DB_HOST: postgres
   DB_NAME: affiliate_flow
   DB_USER: affiliate_app
@@ -121,7 +122,7 @@ services:
       start_interval: 2s
     stop_grace_period: 30s
     mem_limit: 1536m
-    networks: [edge_api, app, data]
+    networks: [edge_api, app, data, voz]
 
   # --beat embute o agendador; mantenha um único worker.
   worker:
@@ -145,7 +146,25 @@ services:
     stop_grace_period: 60s
     mem_limit: 2g
     cpus: ${WORKER_CPUS:-1.5}
-    networks: [data]
+    networks: [data, voz]
+
+  # Narração local, sem internet.
+  voz:
+    <<: *hardening
+    image: affiliate-flow-voz:prod
+    build: { context: ./apps/voz, target: runtime }
+    tmpfs: ["/tmp"]
+    volumes:
+      - voz_cache:/srv/cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/saude', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 1g
+    networks: [voz]
 
   # Aplica as migrações e termina. É o único serviço com a senha do dono do schema.
   migrate:
@@ -231,11 +250,13 @@ networks:
       config: [{ subnet: "${EDGE_SUBNET:-172.31.250.0/28}" }]
   app: { internal: true }
   data: { internal: true }
+  voz: { internal: true }
 
 volumes:
   postgres_data:
   redis_data:
   video_files:
+  voz_cache:
   worker_tmp:
   tls:
   acme:

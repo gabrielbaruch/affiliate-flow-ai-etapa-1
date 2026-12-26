@@ -6,19 +6,22 @@ import { formatSeconds } from "@/lib/format";
 import { MediaPicker } from "@/modules/media/media-picker";
 import { hasThumbnail, KIND_LABELS, type Media } from "@/modules/media/types";
 
-import type { Scene } from "./types";
+import { MOVES, type Scene, TRANSITIONS } from "./types";
 
 type Props = {
   number: number;
   count: number;
   scene: Scene;
   media: Media | undefined;
+  /** Com a voz ligada, a fala define a duração. */
+  voiced: boolean;
   onChange: (values: Partial<Scene>, media?: Media) => void;
   onMove: (step: -1 | 1) => void;
   onRemove: () => void;
 };
 
-export function SceneCard({ number, count, scene, media, onChange, onMove, onRemove }: Props) {
+export function SceneCard({ number, count, scene, media, voiced, ...actions }: Props) {
+  const { onChange, onMove, onRemove } = actions;
   const id = useId();
   const [picking, setPicking] = useState(false);
   const numeric = (field: "seconds" | "clip_start" | "clip_volume") => ({
@@ -114,8 +117,48 @@ export function SceneCard({ number, count, scene, media, onChange, onMove, onRem
       <div className="columns">
         <div>
           <label htmlFor={`${id}-seconds`}>Duração, em segundos</label>
-          <input {...numeric("seconds")} min={1} max={30} step={0.1} />
+          <input
+            {...numeric("seconds")}
+            min={1}
+            max={30}
+            step={0.1}
+            readOnly={voiced && !!(scene.caption || scene.text)}
+          />
         </div>
+        {number > 1 && (
+          <div>
+            <label htmlFor={`${id}-transition`}>Entrada da cena</label>
+            <select
+              id={`${id}-transition`}
+              value={scene.transition}
+              onChange={(event) =>
+                onChange({ transition: event.target.value as Scene["transition"] })
+              }
+            >
+              {Object.entries(TRANSITIONS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {media?.kind === "image" && scene.motion && (
+          <div>
+            <label htmlFor={`${id}-move`}>Movimento</label>
+            <select
+              id={`${id}-move`}
+              value={scene.move}
+              onChange={(event) => onChange({ move: event.target.value as Scene["move"] })}
+            >
+              {Object.entries(MOVES).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {media && (
           <div>
             <label htmlFor={`${id}-fit`}>Enquadramento</label>
@@ -149,7 +192,7 @@ export function SceneCard({ number, count, scene, media, onChange, onMove, onRem
             checked={scene.motion}
             onChange={(event) => onChange({ motion: event.target.checked })}
           />
-          Aproximação suave da imagem
+          Movimentar a imagem
         </label>
       )}
     </li>

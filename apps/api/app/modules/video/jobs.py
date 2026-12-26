@@ -17,7 +17,7 @@ from app.core.database import flush_or_conflict
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.media.models import MediaAsset
 from app.modules.video.models import Video, VideoJob
-from app.modules.video.overlays import split_caption
+from app.modules.video.overlays import CaptionPart, split_caption, spoken_caption
 from app.modules.video.renderer import (
     FPS,
     PROFILES,
@@ -30,7 +30,9 @@ from app.modules.video.renderer import (
 )
 from app.modules.video.schemas import JobKind, JobStatus, VideoSpec
 from app.modules.video.service import VideoState, get_state, load_media, lock_video, media_problems
+from app.modules.video.speech import LEAD, needed_seconds, speeches, write_track
 from app.modules.video.templates import TEMPLATES
+from app.modules.voice.base import Speech, VoiceError
 from app.worker.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -203,21 +205,27 @@ def available_path(db: Session, job_id: uuid.UUID) -> tuple[VideoJob, Path]:
 
 def subtitles(db: Session, job_id: uuid.UUID) -> str:
     """Legendas em SRT, com os mesmos cortes e tempos do vídeo."""
-    spec = VideoSpec.model_validate(get_job(db, job_id).spec)
+    job = get_job(db, job_id)
+    spec = VideoSpec.model_validate(job.spec)
 
     def stamp(seconds: float) -> str:
         minutes, milliseconds = divmod(round(seconds * 1000), 60_000)
         whole, fraction = divmod(milliseconds, 1000)
         return f"00:{minutes:02}:{whole:02},{fraction:03}"
 
-    entries, start = [], 0.0
-    for scene in spec.scenes:
-        length = _frames(scene.seconds) / FPS
-        for part in split_caption(TEMPLATES[spec.template], scene.caption, length):
-            times = f"{stamp(start + part.start)} --> {stamp(start + part.end)}"
-            entries.append(f"{len(entries) + 1}\n{times}\n{part.text}\n")
-        start += length
-    return "\n".join(entries)
+    timed = job.captions
+    if timed is None:
+        timed, start = [], 0.0
+        short = spec.caption_style == "words"
+        for scene in spec.scenes:
+            length = _frames(scene.seconds) / FPS
+            parts = split_caption(TEMPLATES[spec.template], scene.caption, length, short=short)
+            timed += [(part.text, start + part.start, start + part.end) for part in parts]
+            start += length
+    return "\n".join(
+        f"{number}\n{stamp(start)} --> {stamp(end)}\n{text}\n"
+        for number, (text, start, end) in enumerate(timed, 1)
+    )
 
 
 # --- execução no worker ---
@@ -227,9 +235,16 @@ def _frames(seconds: float) -> int:
     return round(seconds * FPS)
 
 
+def _timed_captions(spec: VideoSpec, text: str, speech: Speech) -> list[CaptionPart]:
+    words = [(LEAD + word.start, LEAD + word.end) for word in speech.words]
+    template = TEMPLATES[spec.template]
+    return spoken_caption(template, text, words, short=spec.caption_style == "words")
+
+
 def _render_input(
     db: Session, spec: VideoSpec, media: dict[uuid.UUID, MediaAsset], folder: Path
-) -> RenderInput:
+) -> tuple[RenderInput, list | None]:
+    """O que o renderizador precisa e, com a voz do sistema, o tempo de cada legenda."""
     sources: dict[uuid.UUID, Source] = {}
 
     def source(media_id: uuid.UUID | None) -> Source | None:
@@ -242,12 +257,33 @@ def _render_input(
             sources[media_id] = Source(path, item.kind, item.content_type)
         return sources[media_id]
 
-    return RenderInput(
+    spoken = speeches(spec)
+    frames, captions, timed, starts, elapsed = [], [], [], [], 0
+    for scene, speech in zip(spec.scenes, spoken, strict=True):
+        # Se a fala guardada se perdeu, a nova pode sair um pouco mais longa que a medida.
+        seconds = max(scene.seconds, needed_seconds(speech)) if speech else scene.seconds
+        parts = _timed_captions(spec, scene.spoken, speech) if speech else []
+        start = elapsed / FPS
+        timed += [
+            (part.text, round(start + part.start, 3), round(start + part.end, 3)) for part in parts
+        ]
+        # Sem legenda própria, o texto já está escrito na tela.
+        captions.append(tuple(parts) if scene.caption else ())
+        frames.append(_frames(seconds))
+        starts.append(start)
+        elapsed += frames[-1]
+    narration = source(spec.narration_id)
+    if any(spoken):
+        track = folder / "voz.wav"
+        write_track(track, spoken, starts)
+        narration = Source(track, "audio", "audio/wav")
+
+    data = RenderInput(
         template=TEMPLATES[spec.template],
         disclosure=spec.disclosure,
         scenes=[
             SceneInput(
-                frames=_frames(scene.seconds),
+                frames=frames[index],
                 source=source(scene.media_id),
                 text=scene.text,
                 caption=scene.caption,
@@ -255,14 +291,23 @@ def _render_input(
                 motion=scene.motion,
                 clip_start=scene.clip_start,
                 clip_volume=scene.clip_volume / 100,
+                move=scene.move,
+                transition=scene.transition,
+                captions=captions[index],
             )
-            for scene in spec.scenes
+            for index, scene in enumerate(spec.scenes)
         ],
-        narration=source(spec.narration_id),
+        narration=narration,
+        narration_is_voice=any(spoken),
         narration_volume=spec.narration_volume / 100,
         soundtrack=source(spec.soundtrack_id),
         soundtrack_volume=spec.soundtrack_volume / 100,
+        caption_words=spec.caption_style == "words",
+        dynamic=spec.pace == "dynamic",
+        effects=spec.effects,
+        simulation=spec.simulation,
     )
+    return data, timed if any(spoken) else None
 
 
 def run_job(db: Session, job_id: uuid.UUID) -> None:
@@ -293,7 +338,7 @@ def run_job(db: Session, job_id: uuid.UUID) -> None:
             raise _NoLongerRunning
 
     try:
-        result = _render_to_storage(db, job_id, on_progress)
+        result, captions = _render_to_storage(db, job_id, on_progress)
     except _NoLongerRunning:
         db.rollback()
         logger.info("renderizacao_interrompida tarefa=%s", job_id)
@@ -324,6 +369,7 @@ def run_job(db: Session, job_id: uuid.UUID) -> None:
             height=result.height,
             duration_ms=result.duration_ms,
             has_sound=result.has_sound,
+            captions=captions,
         )
         if saved:
             _remove_older_previews(db, job_id)
@@ -331,7 +377,9 @@ def run_job(db: Session, job_id: uuid.UUID) -> None:
             job_path(job_id).unlink(missing_ok=True)
 
 
-def _render_to_storage(db: Session, job_id: uuid.UUID, on_progress) -> RenderResult:
+def _render_to_storage(
+    db: Session, job_id: uuid.UUID, on_progress
+) -> tuple[RenderResult, list | None]:
     job = db.get(VideoJob, job_id, populate_existing=True)
     spec = VideoSpec.model_validate(job.spec)
     media = load_media(db, spec)
@@ -340,9 +388,14 @@ def _render_to_storage(db: Session, job_id: uuid.UUID, on_progress) -> RenderRes
         raise RenderError(" ".join(problems))
     with tempfile.TemporaryDirectory(prefix=WORK_PREFIX) as name:
         folder = Path(name)
-        data = _render_input(db, spec, media, folder)
+        try:
+            data, captions = _render_input(db, spec, media, folder)
+        except VoiceError as exc:
+            raise RenderError(str(exc)) from exc
         db.commit()
-        rendered, result = render(data, PROFILES[job.kind], folder, on_progress)
+        small = job.kind == JobKind.EXPORT and spec.resolution == 720
+        profile = PROFILES["export720" if small else job.kind]
+        rendered, result = render(data, profile, folder, on_progress)
         target = job_path(job_id)
         partial = target.with_suffix(".part")
         try:
@@ -351,7 +404,7 @@ def _render_to_storage(db: Session, job_id: uuid.UUID, on_progress) -> RenderRes
             partial.replace(target)
         finally:
             partial.unlink(missing_ok=True)
-    return result
+    return result, captions
 
 
 def _remove_older_previews(db: Session, job_id: uuid.UUID) -> None:

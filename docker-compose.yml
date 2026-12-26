@@ -10,6 +10,7 @@ x-api-image: &api-image
 x-api-env: &api-env
   APP_ENV: local
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  VOICE_URL: http://voz:8001
   DB_HOST: postgres
   DB_NAME: affiliate_flow
   DB_USER: affiliate_app
@@ -102,7 +103,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
-    networks: [backend, frontend]
+    networks: [backend, frontend, voz]
     restart: unless-stopped
 
   # --beat embute o agendador; vale só enquanto houver um único worker.
@@ -124,7 +125,29 @@ services:
       retries: 3
       start_period: 60s
       start_interval: 5s
-    networks: [backend]
+    networks: [backend, voz]
+    restart: unless-stopped
+
+  # Narração local, sem internet. Se parar, só a voz deixa de funcionar.
+  voz:
+    image: affiliate-flow-voz:dev
+    build:
+      context: ./apps/voz
+      target: runtime
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    volumes:
+      - voz_cache:/srv/cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/saude', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    networks: [voz]
     restart: unless-stopped
 
   web:
@@ -183,9 +206,11 @@ services:
 networks:
   frontend:
   backend:
+  voz: { internal: true }
 
 volumes:
   postgres_data:
   redis_data:
   video_files:
+  voz_cache:
   copia_temporaria:

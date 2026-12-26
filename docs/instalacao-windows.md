@@ -43,7 +43,7 @@ O script não sobrescreve um `.env` existente. Não envie esse arquivo a ningué
 docker compose up -d --build --wait
 ```
 
-A primeira vez baixa as imagens e pode levar alguns minutos. As migrações do banco são aplicadas sozinhas.
+A primeira vez baixa as imagens e as vozes (cerca de 130 MB, do Hugging Face) e pode levar alguns minutos. As migrações do banco são aplicadas sozinhas.
 
 ## 4. Criar o administrador
 

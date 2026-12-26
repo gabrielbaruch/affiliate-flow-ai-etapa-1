@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Vídeos gerados: o worker grava e a API lê. É um volume do Docker.
     video_dir: Path = Path("/srv/videos")
 
+    # Serviço local de narração. Vazio desliga a voz; o resto continua funcionando.
+    voice_url: str = ""
+
     cookie_secure: bool = False
     session_idle_minutes: int = Field(default=60, ge=1)
     session_absolute_hours: int = Field(default=12, ge=1)

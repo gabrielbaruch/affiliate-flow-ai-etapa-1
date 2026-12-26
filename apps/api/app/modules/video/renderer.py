@@ -12,7 +12,17 @@ from pathlib import Path
 from PIL import Image
 
 from app.core import ffmpeg
-from app.modules.video.overlays import caption_image, foreground, split_caption, still
+from app.modules.video.overlays import (
+    CaptionPart,
+    badges_layer,
+    caption_image,
+    foreground,
+    split_caption,
+    still,
+    text_layer,
+    words_image,
+    words_top,
+)
 from app.modules.video.templates import HEIGHT, WIDTH, Template
 
 FPS = 30
@@ -20,6 +30,20 @@ SAMPLE_RATE = 48_000
 SAMPLES_PER_FRAME = SAMPLE_RATE // FPS
 ZOOM = 0.08
 MUSIC_FADE_SECONDS = 1.5
+# Ritmo dinâmico: a mesma foto muda de recorte a cada trecho, com corte seco.
+SHOT_SECONDS = 2.2
+DYNAMIC_ZOOM = 0.16
+MOVES = ("zoom_in", "detail", "pan_left", "zoom_out", "pan_right", "pan_up")
+TRANSITION_SECONDS = 0.3
+TRANSITIONS = {
+    "fade": "fade",
+    "slide_left": "smoothleft",
+    "slide_up": "smoothup",
+    "zoom": "zoomin",
+    "circle": "circleopen",
+}
+TEXT_ENTRY_SECONDS = 0.3
+EFFECT_SECONDS = 0.45
 DEADLINE_SECONDS = 25 * 60
 
 
@@ -52,6 +76,7 @@ class Profile:
 PROFILES = {
     "preview": Profile("preview", 0.5, "ultrafast", 28, "2M", "4M"),
     "export": Profile("export", 1, "medium", 20, "8M", "16M"),
+    "export720": Profile("export720", 2 / 3, "medium", 20, "5M", "10M"),
 }
 
 
@@ -72,6 +97,10 @@ class SceneInput:
     motion: bool = True
     clip_start: float = 0
     clip_volume: float = 0
+    move: str = "zoom_in"
+    transition: str = "cut"
+    # Legendas já medidas na voz. Sem elas, o tempo é proporcional ao texto.
+    captions: tuple[CaptionPart, ...] = ()
 
     @property
     def seconds(self) -> float:
@@ -87,6 +116,12 @@ class RenderInput:
     narration_volume: float = 1
     soundtrack: Source | None = None
     soundtrack_volume: float = 0.2
+    # Narração do sistema: precisa ser nivelada, ao contrário de um áudio já pronto.
+    narration_is_voice: bool = False
+    caption_words: bool = False
+    dynamic: bool = False
+    effects: bool = False
+    simulation: bool = False
 
     @property
     def frames(self) -> int:
@@ -101,6 +136,42 @@ class RenderResult:
     height: int
     duration_ms: int
     has_sound: bool
+
+
+def _view(move: str, progress: str, amount: float) -> tuple[str, str, str]:
+    """Expressões de zoom, x e y do zoompan. progress vai de 0 a 1."""
+    center_x, center_y = "iw/2-iw/zoom/2", "ih/2-ih/zoom/2"
+    wide, tall = "(iw-iw/zoom)", "(ih-ih/zoom)"
+    match move:
+        case "zoom_out":
+            return f"1+{amount}*(1-{progress})", center_x, center_y
+        case "pan_left":
+            return f"{1 + amount}", f"{wide}*(1-{progress})", center_y
+        case "pan_right":
+            return f"{1 + amount}", f"{wide}*{progress}", center_y
+        case "pan_up":
+            return f"{1 + amount}", center_x, f"{tall}*(1-{progress})"
+        case "detail":
+            return f"1.3+{amount}*{progress}", center_x, center_y
+    return f"1+{amount}*{progress}", center_x, center_y
+
+
+def zoompan_views(scene: SceneInput, dynamic: bool) -> tuple[str, str, str]:
+    if not scene.motion:
+        return _view("zoom_in", "0", 0)
+    shots = max(round(scene.seconds / SHOT_SECONDS), 1) if dynamic else 1
+    amount = DYNAMIC_ZOOM if dynamic else ZOOM
+    first = MOVES.index(scene.move)
+    views, starts = [], [scene.frames * n // shots for n in range(shots + 1)]
+    for number in range(shots):
+        start, end = starts[number], starts[number + 1]
+        progress = f"(on-{start})/{end - start}" if start else f"on/{end}"
+        views.append(_view(MOVES[(first + number) % len(MOVES)], f"({progress})", amount))
+    joined = list(views[-1])
+    for number in range(shots - 2, -1, -1):
+        for axis in range(3):
+            joined[axis] = f"if(lt(on,{starts[number + 1]}),{views[number][axis]},{joined[axis]})"
+    return tuple(joined)
 
 
 class _Renderer:
@@ -176,10 +247,9 @@ class _Renderer:
                 still(source.path, size, cover=scene.cover).save(path, compress_level=1)
             except OSError as exc:
                 raise RenderError(f"Cena {index}: não foi possível ler a imagem.") from exc
-            zoom = f"1+{ZOOM}*on/{scene.frames}" if scene.motion else "1"
+            zoom, x, y = zoompan_views(scene, self.data.dynamic)
             return ["-i", str(path)], (
-                f"zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
-                f":d={scene.frames}:s={width}x{height}:fps={FPS}"
+                f"zoompan=z='{zoom}':x='{x}':y='{y}':d={scene.frames}:s={width}x{height}:fps={FPS}"
             )
         args = [
             "-ss",
@@ -198,6 +268,57 @@ class _Renderer:
             f"[b]scale={width}:{height}:force_original_aspect_ratio=decrease,setsar=1[whole];"
             f"[blur][whole]overlay=(W-w)/2:(H-h)/2,{hold}"
         )
+
+    def _words_args(self, index: int, scene: SceneInput) -> list[str]:
+        """Uma sequência de imagens: a legenda grande, trocando a palavra em destaque."""
+        template, scale = self.data.template, self.profile.scale
+        entries: list[tuple[Path, float]] = []
+
+        def add(text: str, current: int | None, start: float) -> None:
+            image = words_image(template, text, current)
+            size = (self.profile.width, round(image.height * scale / 2) * 2)
+            path = self.folder / f"palavra{index}_{len(entries)}.png"
+            image.resize(size, Image.Resampling.LANCZOS).save(path, compress_level=1)
+            entries.append((path, start))
+
+        add("", None, 0)
+        for part in self._captions(scene):
+            if not part.words:
+                add(part.text, None, part.start)
+            for number, (start, end) in enumerate(part.words):
+                if end > start or len(part.words) == 1:
+                    add(part.text, number, start)
+            add("", None, part.end)
+        lines = ["ffconcat version 1.0"]
+        starts = [round(start * FPS) for _, start in entries] + [scene.frames]
+        used = None
+        for (path, _), start, end in zip(entries, starts[:-1], starts[1:], strict=True):
+            if end > start:
+                used = path.name
+                lines += [f"file '{used}'", f"duration {(end - start) / FPS:.6f}"]
+        # O demuxer ignora a última duração se o arquivo não se repetir.
+        listing = self.folder / f"palavras{index}.txt"
+        listing.write_text("\n".join([*lines, f"file '{used}'", ""]))
+        return ["-f", "concat", "-i", str(listing)]
+
+    def _captions(self, scene: SceneInput) -> list[CaptionPart]:
+        return list(scene.captions) or split_caption(
+            self.data.template, scene.caption, scene.seconds, short=self.data.caption_words
+        )
+
+    def _last_frame(self, index: int, percent: int) -> Path:
+        """Último quadro da cena anterior, de onde sai a transição."""
+        target = self.folder / f"fim{index - 1}.png"
+        source = ["-sseof", "-0.5", "-i", str(self.folder / f"cena{index - 1}.mp4")]
+        color = "scale=in_color_matrix=bt709:in_range=tv,format=rgb24"
+        self._ffmpeg(
+            [*source, "-vf", color, "-update", "1", str(target)],
+            f"Cena {index}: não foi possível montar a transição.",
+            percent,
+            percent,
+            1,
+        )
+        return target
 
     def _scene(self, index: int, scene: SceneInput, first: int, last: int) -> Path:
         template, profile = self.data.template, self.profile
@@ -223,21 +344,65 @@ class _Renderer:
             steps.append(f"[{previous}][{layers}:v]overlay=0:0:format=gbrp{enable}[l{layers}]")
             previous, layers = f"l{layers}", layers + 1
 
+        has_media = scene.source is not None
         add_layer(
             foreground(
                 template,
                 scene.text,
-                has_media=scene.source is not None,
+                has_media=has_media,
                 disclosure=self.data.disclosure,
+                simulation=self.data.simulation,
+                draw_text=not self.data.dynamic,
             )
         )
-        for part in split_caption(template, scene.caption, scene.seconds):
-            enable = f":enable='gte(t,{part.start:.4f})*lt(t,{part.end:.4f})'"
-            add_layer(caption_image(template, part.text), enable)
+        if self.data.dynamic and scene.text:
+            # O texto sobe e aparece no começo da cena.
+            entry = min(TEXT_ENTRY_SECONDS, scene.seconds / 3)
+            path = self._save(text_layer(template, scene.text, has_media=has_media),
+                              f"texto{index}.png")  # fmt: skip
+            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{entry + 0.1:.3f}"]
+            inputs += ["-i", str(path)]
+            steps.append(f"[{layers}:v]format=rgba,fade=t=in:st=0:d={entry:.3f}:alpha=1[text]")
+            rise = round(70 * profile.scale)
+            steps.append(
+                f"[{previous}][text]overlay=x=0:eof_action=repeat:format=gbrp"
+                f":y='{rise}*pow(max(1-t/{entry:.3f},0),3)'[l{layers}]"
+            )
+            previous, layers = f"l{layers}", layers + 1
+        if self.data.caption_words and scene.caption:
+            inputs += self._words_args(index, scene)
+            top = round(words_top(template) * profile.scale)
+            steps.append(
+                f"[{layers}:v]format=rgba[words];"
+                f"[{previous}][words]overlay=0:{top}:eof_action=repeat:format=gbrp[l{layers}]"
+            )
+            previous, layers = f"l{layers}", layers + 1
+        else:
+            for part in self._captions(scene):
+                enable = f":enable='gte(t,{part.start:.4f})*lt(t,{part.end:.4f})'"
+                add_layer(caption_image(template, part.text), enable)
+        entering = index > 1 and scene.transition != "cut"
+        if entering:
+            seconds = min(TRANSITION_SECONDS, scene.seconds / 3)
+            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}"]
+            inputs += ["-i", str(self._last_frame(index, first))]
+            same = f"fps={FPS},format=gbrp,setsar=1,settb=1/{FPS}"
+            steps.append(f"[{layers}:v]{same}[before];[{previous}]{same}[after]")
+            steps.append(
+                f"[before][after]xfade=transition={TRANSITIONS[scene.transition]}"
+                f":duration={seconds:.3f}:offset=0[joined]"
+            )
+            previous, layers = "joined", layers + 1
+            if self.data.disclosure or self.data.simulation:
+                # Os avisos não saem de cena com a imagem anterior.
+                notices = badges_layer(
+                    disclosure=self.data.disclosure, simulation=self.data.simulation
+                )
+                add_layer(notices, f":enable='lt(t,{seconds:.3f})'")
 
         finish = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
         fade = min(template.fade_seconds, scene.seconds / 4)
-        if fade:
+        if fade and not self.data.dynamic:
             finish = (
                 f"fade=t=in:st=0:d={fade:.3f}:c={background},"
                 f"fade=t=out:st={scene.seconds - fade:.3f}:d={fade:.3f}:c={background},{finish}"
@@ -271,6 +436,24 @@ class _Renderer:
         self._ffmpeg(args, failure, percent, percent, 1)
         return target
 
+    def _whoosh(self) -> Path:
+        """Efeito de passagem feito aqui mesmo, com ruído filtrado: não há licença de terceiros."""
+        target = self.folder / "passagem.wav"
+        noise = f"anoisesrc=d={EFFECT_SECONDS}:c=pink:r={SAMPLE_RATE}:a=0.6:seed=7"
+        shape = (
+            "highpass=f=500,lowpass=f=5000,"
+            f"afade=t=in:d={EFFECT_SECONDS / 2}:curve=qsin,"
+            f"afade=t=out:st={EFFECT_SECONDS / 2}:d={EFFECT_SECONDS / 2}:curve=qsin,volume=0.35"
+        )
+        self._ffmpeg(
+            ["-f", "lavfi", "-i", noise, "-af", shape, "-ac", "2", str(target)],
+            "Não foi possível criar o efeito de passagem.",
+            88,
+            88,
+            1,
+        )
+        return target
+
     def _audio_graph(self, first_input: int) -> tuple[list[str], str, bool]:
         """Entradas, filtros e se há algum som. Sem nenhum, a faixa sai em silêncio."""
         data = self.data
@@ -291,10 +474,26 @@ class _Renderer:
                 number += 1
             elapsed += scene.frames
 
+        if data.effects and any(scene.transition != "cut" for scene in data.scenes[1:]):
+            whoosh = self._whoosh()
+            elapsed, starts = 0, []
+            for index, scene in enumerate(data.scenes, start=1):
+                if index > 1 and scene.transition != "cut":
+                    # Começa um pouco antes da troca de cena.
+                    starts.append(max(elapsed / FPS - 0.1, 0))
+                elapsed += scene.frames
+            for order, start in enumerate(starts):
+                inputs += ["-i", str(whoosh)]
+                delay = f"adelay={round(start * SAMPLE_RATE)}S:all=1"
+                steps.append(f"[{number}:a]{layout},{delay}[effect{order}]")
+                tracks.append(f"[effect{order}]")
+                number += 1
+
         if data.narration:
             source = data.narration
             inputs += ffmpeg.source_args(source.path, source.content_type)
-            chain = f"[{number}:a:0]{layout},volume={data.narration_volume:.2f}"
+            level = "loudnorm=I=-16:TP=-1.5:LRA=7," if data.narration_is_voice else ""
+            chain = f"[{number}:a:0]{level}{layout},volume={data.narration_volume:.2f}"
             if data.soundtrack:
                 steps.append(f"{chain},asplit[voice][key]")
             else:

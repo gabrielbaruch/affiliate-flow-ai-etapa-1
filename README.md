@@ -1,6 +1,6 @@
 # AFFILIATE FLOW AI
 
-Etapa 7: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, produção de vídeos verticais com FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: não acessa sites externos, não faz scraping, não gera links e não publica nas redes. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
+Etapa 9E: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, estúdio de vídeos verticais com voz local, legendas sincronizadas e FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: não acessa sites externos, não faz scraping, não gera links e não publica nas redes. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
 
 - **Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
 - **Instalação em VPS Linux: [docs/producao.md](docs/producao.md)**
@@ -29,11 +29,12 @@ apps/
   api/                 FastAPI + Celery (mesma imagem, processos separados)
     app/core/          configuração, banco, Redis, proteções HTTP
     app/modules/       um diretório por módulo: auth, products, affiliate_links,
-                       content, media, video, posts, landing, analytics,
+                       content, media, video, studio, voice, posts, landing, analytics,
                        categories, history, platforms, health, system
     app/worker/        Celery e tarefas
     alembic/           migrações
     tests/
+  voz/                 narração local (Piper, GPL-3.0-or-later)
   web/                 Next.js
     src/app/           rotas
     src/modules/       um diretório por módulo

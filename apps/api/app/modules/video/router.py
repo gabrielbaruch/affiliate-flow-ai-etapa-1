@@ -24,7 +24,7 @@ from app.modules.video.templates import TEMPLATES
 router = APIRouter(tags=["video"], dependencies=[Depends(require_admin)])
 
 
-def _detail(db: DbSession, video_id: uuid.UUID) -> VideoDetail:
+def video_detail(db: DbSession, video_id: uuid.UUID) -> VideoDetail:
     state = service.get_state(db, video_id)
     return VideoDetail(
         **VideoListItem.model_validate(state.video).model_dump(),
@@ -32,6 +32,8 @@ def _detail(db: DbSession, video_id: uuid.UUID) -> VideoDetail:
         media=list(state.media.values()),
         issues=state.issues,
         problems=state.problems,
+        target_seconds=(state.video.studio or {}).get("target_seconds"),
+        versions=service.list_versions(db, state.video),
     )
 
 
@@ -62,18 +64,18 @@ def list_videos(
 
 @router.post("/videos", response_model=VideoDetail, status_code=status.HTTP_201_CREATED)
 def create_video(payload: VideoCreate, db: DbSession, admin: CurrentAdmin):
-    return _detail(db, service.create_video(db, admin, payload))
+    return video_detail(db, service.create_video(db, admin, payload))
 
 
 @router.get("/videos/{video_id}", response_model=VideoDetail)
 def get_video(video_id: uuid.UUID, db: DbSession):
-    return _detail(db, video_id)
+    return video_detail(db, video_id)
 
 
 @router.put("/videos/{video_id}", response_model=VideoDetail)
 def update_video(video_id: uuid.UUID, payload: VideoUpdate, db: DbSession, admin: CurrentAdmin):
     service.update_video(db, admin, video_id, payload)
-    return _detail(db, video_id)
+    return video_detail(db, video_id)
 
 
 @router.delete("/videos/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -84,7 +86,7 @@ def delete_video(video_id: uuid.UUID, db: DbSession, admin: CurrentAdmin) -> Non
 @router.post("/videos/{video_id}/restore", response_model=VideoDetail)
 def restore_video(video_id: uuid.UUID, db: DbSession, admin: CurrentAdmin):
     service.restore_video(db, admin, video_id)
-    return _detail(db, video_id)
+    return video_detail(db, video_id)
 
 
 @router.post("/videos/{video_id}/jobs", response_model=JobOut, status_code=status.HTTP_202_ACCEPTED)

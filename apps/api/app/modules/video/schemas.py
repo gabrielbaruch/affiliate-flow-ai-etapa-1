@@ -16,7 +16,9 @@ from app.core.types import CleanText, Name
 from app.modules.content.claims import Issue
 from app.modules.media.schemas import MediaOut
 from app.modules.platforms.rules import Platform
+from app.modules.video.overlays import drawable_text
 from app.modules.video.templates import TEMPLATES
+from app.modules.voice.registry import provider_of
 
 MAX_SCENES = 30
 MAX_SECONDS = 180
@@ -41,7 +43,16 @@ def _known_template(value: str) -> str:
     return value
 
 
+def _known_voice(value: str) -> str:
+    if provider_of(value) is None:
+        raise ValueError("Voz não encontrada.")
+    return value
+
+
 TemplateKey = Annotated[str, AfterValidator(_known_template)]
+VoiceKey = Annotated[str, AfterValidator(_known_voice)]
+Move = Literal["zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "detail"]
+Transition = Literal["cut", "fade", "slide_left", "slide_up", "zoom", "circle"]
 Percent = Annotated[int, Field(ge=0, le=100)]
 Tenths = AfterValidator(lambda value: round(value, 1))
 
@@ -57,6 +68,14 @@ class Scene(BaseModel):
     motion: bool = True
     clip_start: Annotated[float, Field(ge=0, le=36_000), Tenths] = 0
     clip_volume: Percent = 0
+    move: Move = "zoom_in"
+    # Como esta cena entra, a partir da anterior.
+    transition: Transition = "cut"
+
+    @property
+    def spoken(self) -> str:
+        """O que a voz lê: a legenda ou, sem ela, o texto na tela."""
+        return drawable_text(self.caption or self.text)
 
 
 class VideoSpec(BaseModel):
@@ -69,11 +88,22 @@ class VideoSpec(BaseModel):
     narration_volume: Percent = 100
     soundtrack_id: uuid.UUID | None = None
     soundtrack_volume: Percent = 20
+    # Voz do sistema. Com ela, a fala define a duração das cenas.
+    voice: VoiceKey | None = None
+    voice_speed: Annotated[int, Field(ge=80, le=130)] = 100
+    caption_style: Literal["block", "words"] = "block"
+    pace: Literal["calm", "dynamic"] = "calm"
+    effects: bool = False
+    # Aviso fixo “Simulação”, obrigatório no estilo de abertura de caixa.
+    simulation: bool = False
+    resolution: Literal[1080, 720] = 1080
 
     @model_validator(mode="after")
     def _limit_duration(self) -> "VideoSpec":
         if self.seconds > MAX_SECONDS:
             raise ValueError("As cenas passam de 3 minutos no total.")
+        if self.voice and self.narration_id:
+            raise ValueError("Escolha a voz do sistema ou um áudio seu, não os dois.")
         return self
 
     @property
@@ -132,10 +162,23 @@ class VideoListItem(BaseModel):
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None
+    style: str | None
+    version_label: str | None
     product: VideoProduct
 
 
+class VideoVersion(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    version_label: str | None
+
+
 class VideoDetail(VideoListItem):
+    target_seconds: int | None
+    # As outras versões do mesmo vídeo, com ganchos diferentes.
+    versions: list[VideoVersion]
     spec: VideoSpec
     # Mídias citadas em spec, inclusive excluídas ou vencidas.
     media: list[MediaOut]

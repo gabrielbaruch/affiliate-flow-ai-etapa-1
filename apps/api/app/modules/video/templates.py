@@ -27,6 +27,11 @@ class Template:
     # Escurece o topo da imagem para o texto continuar legível.
     shade: bool = False
     fade_seconds: float = 0
+    # Cor da palavra que está sendo falada e, com text_fill, da etiqueta atrás do texto.
+    accent: str = "#FFD60A"
+    # Etiqueta colorida atrás de cada linha do texto.
+    text_fill: str | None = None
+    title_font: str = "Inter-Bold.ttf"
 
 
 TEMPLATES = {
@@ -57,6 +62,7 @@ TEMPLATES = {
             caption=(80, 1355, 860, 250),
             radius=44,
             fade_seconds=0.25,
+            accent="#C2410C",
         ),
         Template(
             key="panel",
@@ -68,6 +74,34 @@ TEMPLATES = {
             frame=(0, 0, WIDTH, 1040),
             text=(80, 1085, 860, 250),
             caption=(80, 1350, 860, 230),
+        ),
+        Template(
+            key="impact",
+            label="Impacto",
+            description="Tela cheia, com texto em etiquetas amarelas. Bom para vídeos rápidos.",
+            background="#101010",
+            text_color="#101010",
+            caption_color="#FFFFFF",
+            frame=(0, 0, WIDTH, HEIGHT),
+            text=(80, 260, 920, 360),
+            caption=(80, 1250, 860, 270),
+            caption_fill="#000000B8",
+            text_fill="#FFD60A",
+            title_font="Poppins-ExtraBold.ttf",
+        ),
+        Template(
+            key="night",
+            label="Noite",
+            description="Mídia grande em cartão sobre fundo escuro, com destaques em verde.",
+            background="#0D1117",
+            text_color="#FFFFFF",
+            caption_color="#FFFFFF",
+            frame=(60, 500, 960, 820),
+            text=(80, 240, 920, 230),
+            caption=(80, 1345, 860, 250),
+            radius=36,
+            accent="#4ADE80",
+            title_font="Poppins-ExtraBold.ttf",
         ),
     )
 }

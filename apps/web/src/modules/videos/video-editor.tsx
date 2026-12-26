@@ -6,6 +6,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatSeconds } from "@/lib/format";
 import type { Media } from "@/modules/media/types";
+import type { VoiceStatus } from "@/modules/studio/types";
+import { VoiceField } from "@/modules/studio/voice-field";
 
 import { AudioField } from "./audio-field";
 import { RenderPanel } from "./render-panel";
@@ -21,7 +23,12 @@ import {
   type VideoTemplate,
 } from "./types";
 
-type Props = { video: Video; templates: VideoTemplate[]; jobs: VideoJob[] };
+type Props = {
+  video: Video;
+  templates: VideoTemplate[];
+  jobs: VideoJob[];
+  voices: VoiceStatus;
+};
 type Row = { key: number; scene: Scene };
 
 const NEW_SCENE: Scene = {
@@ -33,6 +40,8 @@ const NEW_SCENE: Scene = {
   motion: true,
   clip_start: 0,
   clip_volume: 0,
+  move: "zoom_in",
+  transition: "cut",
 };
 
 function describeField(field: string): string {
@@ -40,7 +49,7 @@ function describeField(field: string): string {
   return number ? `Cena ${number}, ${part === "text" ? "texto na tela" : "legenda"}` : "Aviso";
 }
 
-export function VideoEditor({ video, templates, jobs }: Props) {
+export function VideoEditor({ video, templates, jobs, voices }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(video.title);
   const [settings, setSettings] = useState(() => withoutScenes(video.spec));
@@ -176,6 +185,66 @@ export function VideoEditor({ video, templates, jobs }: Props) {
           />
           Mostrar o aviso “Publicidade” durante todo o vídeo
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.simulation}
+            disabled={video.style === "unboxing"}
+            onChange={(event) => changeSettings({ simulation: event.target.checked })}
+          />
+          Mostrar o aviso “Simulação” durante todo o vídeo
+        </label>
+        <div className="columns">
+          <div>
+            <label htmlFor="caption-style">Legendas</label>
+            <select
+              id="caption-style"
+              value={settings.caption_style}
+              onChange={(event) =>
+                changeSettings({ caption_style: event.target.value as VideoSpec["caption_style"] })
+              }
+            >
+              <option value="block">Frase inteira</option>
+              <option value="words">Palavra em destaque</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="pace">Ritmo</label>
+            <select
+              id="pace"
+              value={settings.pace}
+              onChange={(event) =>
+                changeSettings({ pace: event.target.value as VideoSpec["pace"] })
+              }
+            >
+              <option value="calm">Calmo</option>
+              <option value="dynamic">Dinâmico</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="resolution">MP4 final</label>
+            <select
+              id="resolution"
+              value={settings.resolution}
+              onChange={(event) =>
+                changeSettings({
+                  resolution: Number(event.target.value) as VideoSpec["resolution"],
+                })
+              }
+            >
+              <option value={1080}>1080 × 1920</option>
+              <option value={720}>720 × 1280, mais leve</option>
+            </select>
+          </div>
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.effects}
+            onChange={(event) => changeSettings({ effects: event.target.checked })}
+          />
+          Efeito sonoro nas passagens entre cenas
+        </label>
 
         <h2>Cenas</h2>
         <p className="hint">
@@ -189,6 +258,7 @@ export function VideoEditor({ video, templates, jobs }: Props) {
               number={index + 1}
               count={rows.length}
               scene={scene}
+              voiced={!!settings.voice}
               media={scene.media_id ? library.get(scene.media_id) : undefined}
               onChange={(values, media) => changeScene(key, values, media)}
               onMove={(step) => move(index, step)}
@@ -206,19 +276,32 @@ export function VideoEditor({ video, templates, jobs }: Props) {
             Adicionar cena
           </button>
           <span className={total > MAX_SECONDS ? "form-error" : undefined}>
-            Duração total: {Number.isNaN(total) ? "—" : formatSeconds(total)} (máximo de 3 minutos)
+            {settings.voice && "Ao salvar, a fala redefine a duração. "}Duração total: {Number.isNaN(total) ? "—" : formatSeconds(total)} (máximo de 3 minutos)
           </span>
         </div>
 
         <h2>Áudio</h2>
+        <VoiceField
+          status={voices}
+          value={settings.voice}
+          speed={settings.voice_speed}
+          onChange={(voice) =>
+            changeSettings(voice ? { voice, narration_id: null } : { voice: null })
+          }
+          onSpeed={(voice_speed) => changeSettings({ voice_speed })}
+        />
+        <p className="hint">
+          A voz lê a legenda de cada cena ou, sem legenda, o texto na tela. É uma voz sintética: veja
+          se a rede social pede para avisar.
+        </p>
         <AudioField
-          label="Narração"
-          hint="Use um áudio gravado por você. O sistema não gera narração por IA: não há provedor configurado."
+          label="Narração gravada"
+          hint="Um áudio gravado por você, no lugar da voz do sistema."
           media={narration}
           volume={settings.narration_volume}
           onPick={(media) => {
             remember(media);
-            changeSettings({ narration_id: media?.id ?? null });
+            changeSettings(media ? { narration_id: media.id, voice: null } : { narration_id: null });
           }}
           onVolume={(narration_volume) => changeSettings({ narration_volume })}
         />
