@@ -21,6 +21,7 @@ export type ChangeEvent = {
     | "landing_item"
     | "metric"
     | "metric_import"
+    | "product_import"
     | "category";
   entity_label: string;
   product_id: string | null;
@@ -36,6 +37,8 @@ const TITLES: Record<string, string> = {
   "metric.restored": "Resultado restaurado",
   "metric_import.created": "CSV de resultados importado",
   "metric_import.deleted": "Importação de resultados desfeita",
+  "product_import.created": "Produtos importados",
+  "product_import.deleted": "Importação de produtos desfeita",
   "product.created": "Produto cadastrado",
   "product.updated": "Produto alterado",
   "product.deleted": "Produto excluído",
@@ -78,6 +81,9 @@ const FIELDS: Record<string, string> = {
   category: "Categoria",
   price: "Preço",
   commission_percent: "Comissão",
+  seller: "Vendedor",
+  rating: "Avaliação",
+  image_url: "Endereço da imagem",
   notes: "Observações",
   url: "Link",
   label: "Identificação",

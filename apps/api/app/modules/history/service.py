@@ -22,6 +22,7 @@ class EntityType(StrEnum):
     LANDING_ITEM = "landing_item"
     METRIC = "metric"
     METRIC_IMPORT = "metric_import"
+    PRODUCT_IMPORT = "product_import"
     CATEGORY = "category"
 
 

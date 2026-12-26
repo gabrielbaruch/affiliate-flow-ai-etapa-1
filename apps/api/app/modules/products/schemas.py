@@ -4,13 +4,20 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.core.types import CleanText, Name
 from app.modules.affiliate_links.schemas import AffiliateLinkOut
 from app.modules.categories.schemas import CategoryOut
 from app.modules.media.schemas import MediaOut
-from app.modules.platforms.rules import Platform
+from app.modules.platforms.rules import InvalidUrlError, Platform, check_url
 from app.modules.products.scoring import Score
 
 Price = Annotated[Decimal, Field(gt=0, le=Decimal("9999999.99"), decimal_places=2)]
@@ -20,6 +27,34 @@ Feature = Annotated[
 ]
 Features = Annotated[list[Feature], Field(max_length=20)]
 Notes = Annotated[CleanText, StringConstraints(max_length=2000)]
+
+
+Description = Annotated[CleanText, StringConstraints(max_length=5000)]
+Seller = Annotated[CleanText, StringConstraints(max_length=200)]
+Rating = Annotated[Decimal, Field(ge=0, le=5, decimal_places=2)]
+
+
+def _image_address(value: str) -> str:
+    try:
+        check_url(value)
+    except InvalidUrlError as exc:
+        raise ValueError(str(exc)) from exc
+    return value
+
+
+ImageUrl = Annotated[CleanText, AfterValidator(_image_address)]
+
+
+class FieldSource(StrEnum):
+    """Quem informou o dado. O sistema nunca preenche sozinho."""
+
+    MANUAL = "manual"
+    CSV = "csv"
+
+
+class FieldCheck(BaseModel):
+    source: FieldSource
+    checked_at: datetime
 
 
 class ProductSort(StrEnum):
@@ -41,6 +76,10 @@ class ProductCreate(BaseModel):
     price: Price
     commission_percent: Percent | None = None
     features: Features = []
+    description: Description | None = None
+    seller: Seller | None = None
+    rating: Rating | None = None
+    image_url: ImageUrl | None = None
     notes: Notes | None = None
 
 
@@ -55,6 +94,10 @@ class ProductUpdate(BaseModel):
     price: Price | None = None
     commission_percent: Percent | None = None
     features: Features | None = None
+    description: Description | None = None
+    seller: Seller | None = None
+    rating: Rating | None = None
+    image_url: ImageUrl | None = None
     notes: Notes | None = None
 
     @model_validator(mode="after")
@@ -78,6 +121,13 @@ class ProductOut(BaseModel):
     commission_percent: Decimal | None
     values_checked_at: datetime
     features: list[str]
+    description: str | None
+    seller: str | None
+    rating: Decimal | None
+    image_url: str | None
+    field_checks: dict[str, FieldCheck]
+    # Dados do anúncio ainda sem preenchimento.
+    pending: list[str]
     notes: str | None
     created_at: datetime
     updated_at: datetime

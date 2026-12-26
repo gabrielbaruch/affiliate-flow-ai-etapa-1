@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.core.csv_table import CellError, parse_date, parse_money
 from app.core.database import commit_or_conflict
 from app.core.errors import ConflictError, FieldError, NotFoundError
 from app.core.types import fold
@@ -91,15 +92,15 @@ def _pick[T](label: str, column: str, by_id: dict, by_text: dict, code: str, tex
         except ValueError:
             found = None
         if found is None:
-            raise fmt.CellError(f"{label}: o código não foi encontrado.")
+            raise CellError(f"{label}: o código não foi encontrado.")
         return found
     if not text:
         return None
     options = by_text.get(_same(text), [])
     if not options:
-        raise fmt.CellError(f"{label}: “{text[:80]}” não está no cadastro.")
+        raise CellError(f"{label}: “{text[:80]}” não está no cadastro.")
     if len(options) > 1:
-        raise fmt.CellError(f"{label}: há {len(options)} com este nome. Preencha {column}.")
+        raise CellError(f"{label}: há {len(options)} com este nome. Preencha {column}.")
     return options[0]
 
 
@@ -110,7 +111,7 @@ def _evaluate(line: int, cells: dict[str, str], catalog: _Catalog) -> ImportRow:
     def attempt(parse, *args):
         try:
             return parse(*args)
-        except fmt.CellError as exc:
+        except CellError as exc:
             errors.append(str(exc))
             return None
 
@@ -129,11 +130,11 @@ def _evaluate(line: int, cells: dict[str, str], catalog: _Catalog) -> ImportRow:
     if video and not named_product:
         product = catalog.products[video.product_id]
     values = {
-        "occurred_on": attempt(fmt.parse_date, cell("data")),
+        "occurred_on": attempt(parse_date, cell("data")),
         "source": attempt(fmt.parse_source, cell("origem")),
         "product_id": product.id if product else None,
         "video_id": video.id if video else None,
-        "commission": attempt(fmt.parse_money, cell("comissao")),
+        "commission": attempt(parse_money, LABELS["commission"], cell("comissao")),
         "evidence": cell("evidencia") or None,
     }
     for field, name in COUNTS.items():

@@ -149,6 +149,37 @@ services:
     networks: [frontend]
     restart: unless-stopped
 
+  # Só rodam quando scripts/backup.ps1 ou scripts/restaurar.ps1 chamam.
+  copia-banco:
+    image: postgres:17-alpine
+    profiles: [copia]
+    entrypoint: ["sh", "/scripts/banco.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?rode scripts/setup.ps1 para criar o .env}
+    volumes:
+      - ./scripts/copia:/scripts:ro
+      - ./apps/api/alembic/versions:/versoes:ro
+      - copia_temporaria:/trabalho
+    networks: [backend]
+
+  copia-arquivo:
+    <<: *api-image
+    profiles: [copia]
+    # Lê e grava os volumes e a pasta das cópias, que têm donos diferentes.
+    user: "0:0"
+    entrypoint: ["bash", "/scripts/arquivo.sh"]
+    volumes:
+      - ./scripts/copia:/scripts:ro
+      - copia_temporaria:/trabalho
+      - video_files:/srv/videos
+      - type: bind
+        source: ${COPIAS_DIR:-./copias}
+        target: /copias
+        bind: { create_host_path: true }
+    network_mode: none
+
 networks:
   frontend:
   backend:
@@ -157,3 +188,4 @@ volumes:
   postgres_data:
   redis_data:
   video_files:
+  copia_temporaria:

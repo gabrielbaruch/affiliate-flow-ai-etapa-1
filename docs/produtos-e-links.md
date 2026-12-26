@@ -1,6 +1,6 @@
 # Produtos e links de afiliados
 
-Tudo é digitado ou enviado por você. O sistema não abre as URLs, não busca preço, comissão ou imagem e não gera links.
+Tudo é digitado, colado ou enviado por você. O sistema não abre as URLs, não busca preço, comissão ou imagem e não gera links.
 
 ## Produto
 
@@ -12,9 +12,33 @@ Tudo é digitado ou enviado por você. O sistema não abre as URLs, não busca p
 | Preço | Obrigatório, maior que zero, até 2 casas decimais |
 | Comissão | Opcional, de 0 a 100%. Vazia significa "não informada" e nunca é preenchida pelo sistema |
 | Características | Opcionais, até 20. Copie só o que está no anúncio; relato de uso e depoimento são recusados. São os únicos atributos usados nos textos gerados |
+| Descrição, vendedor, avaliação (0 a 5), endereço da imagem | Opcionais, só para consulta. O que falta aparece como "Pendente de preenchimento". A imagem não é baixada: para usar, cadastre em **Mídia** com a licença |
 | Categoria, observações | Opcionais. As observações são internas e nunca entram nos textos |
 
 Excluir é sempre reversível: o produto sai das listas e pode ser restaurado pelo filtro **Situação: Excluídos**. Uma categoria em uso não pode ser excluída.
+
+## Importar
+
+Em **Produtos → Importar**:
+
+1. Cole endereços, um por linha, ou envie um CSV feito no modelo da própria tela. O limite é de 1.000 por vez.
+2. O sistema reconhece a plataforma e o código do anúncio só pelo texto do endereço, **sem abrir a página**, e mostra uma prévia: novos, repetidos e com erro, com o motivo.
+3. Ao confirmar, os novos entram em uma fila. Cada um mostra o que está pendente.
+4. Com nome e preço preenchidos, o item vira produto. **Cadastrar prontos** faz isso com até 200 de uma vez.
+
+Um link curto de afiliado (`s.shopee.com.br`, `meli.la`) não revela o produto. Você escolhe o produto já cadastrado ou informa a página dele. Nenhum link é gravado sem você confirmar que o gerou no programa oficial.
+
+| Coluna do CSV | Observação |
+|---|---|
+| `url_original`, `url_afiliado` | Pelo menos uma |
+| `plataforma` | Opcional; se vier, precisa combinar com o endereço |
+| `nome`, `descricao`, `preco`, `imagem`, `vendedor`, `avaliacao`, `comissao` | Vazio fica pendente. `1.234` é recusado por ter duas leituras: escreva `1234,00` |
+| `categoria` | Precisa existir em **Categorias**; senão fica pendente |
+| `verificado_em` | Dia em que você conferiu os dados. Vazio usa a data da importação |
+
+Se o anúncio já está cadastrado, a importação não altera os dados dele: só acrescenta o link de afiliado, se houver um novo. **Desfazer** descarta o que ainda está na fila; o que já virou produto continua. Nada é apagado do banco.
+
+Cada dado guarda a origem (digitado ou CSV) e a data, visíveis em **Origem de cada dado** na página do produto. Produtos anteriores a esta função aparecem sem esse registro até a próxima alteração.
 
 ## Formatos de URL aceitos
 

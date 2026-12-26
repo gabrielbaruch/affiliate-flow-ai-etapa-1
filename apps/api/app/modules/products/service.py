@@ -17,6 +17,7 @@ from app.modules.history.service import Action, EntityType, diff, record
 from app.modules.platforms.rules import InvalidUrlError, Platform, product_external_id
 from app.modules.products.models import Product
 from app.modules.products.schemas import (
+    FieldSource,
     ProductCreate,
     ProductSort,
     ProductUpdate,
@@ -26,6 +27,18 @@ from app.modules.products.scoring import Score, calculate_score
 CONFLICTS = {
     "uq_products_platform_external_id_active": "Este anúncio já está cadastrado em outro produto."
 }
+# Dados do anúncio com origem e data registradas. O valor é a coluna do produto.
+CHECKED_FIELDS = {
+    "name": "name",
+    "description": "description",
+    "price": "price",
+    "image_url": "image_url",
+    "category": "category_id",
+    "seller": "seller",
+    "rating": "rating",
+    "commission_percent": "commission_percent",
+}
+OPTIONAL_TEXTS = ("description", "seller", "image_url", "notes")
 RELATED = (
     selectinload(Product.category),
     selectinload(Product.links),
@@ -55,6 +68,22 @@ def score_of(product: Product) -> Score:
         values_checked_at=product.values_checked_at,
         now=datetime.now(UTC),
     )
+
+
+def pending_fields(product: Product) -> list[str]:
+    """Dados do anúncio que ninguém informou ainda."""
+    pending = [
+        field for field, column in CHECKED_FIELDS.items() if getattr(product, column) is None
+    ]
+    if "image_url" in pending and any(media.kind == "image" for media in product.media):
+        pending.remove("image_url")
+    if not product.links:
+        pending.append("affiliate_url")
+    return pending
+
+
+def new_check(source: FieldSource, checked_at: datetime) -> dict[str, str]:
+    return {"source": source.value, "checked_at": checked_at.isoformat()}
 
 
 # --- leitura ---
@@ -154,7 +183,7 @@ def _checked_features(features: list[str]) -> list[str]:
     return list(dict.fromkeys(features))
 
 
-def _active_category_name(db: Session, category_id: uuid.UUID | None) -> str | None:
+def active_category_name(db: Session, category_id: uuid.UUID | None) -> str | None:
     if category_id is None:
         return None
     # FOR SHARE: impede que a categoria seja excluída enquanto o produto é gravado.
@@ -175,7 +204,16 @@ def _category_label(db: Session, category_id: uuid.UUID | None) -> str | None:
 def _refresh_search_text(product: Product) -> None:
     product.search_text = fold(
         " ".join(
-            filter(None, (product.name, product.external_id, product.notes, *product.features))
+            filter(
+                None,
+                (
+                    product.name,
+                    product.external_id,
+                    product.seller,
+                    product.notes,
+                    *product.features,
+                ),
+            )
         )
     )
 
@@ -195,14 +233,38 @@ def _record(
     )
 
 
-def create_product(db: Session, actor: AdminUser, data: ProductCreate) -> Product:
+def add_product(
+    db: Session,
+    actor: AdminUser,
+    data: ProductCreate,
+    checks: dict[str, dict[str, str]] | None = None,
+) -> Product:
+    """Prepara o produto e o histórico; quem chama confirma a transação.
+
+    `checks` traz a origem e a data de cada dado importado. Sem ele, tudo foi digitado agora.
+    """
+    now = datetime.now(UTC)
     values = data.model_dump()
-    values["notes"] = values["notes"] or None
+    for field in OPTIONAL_TEXTS:
+        values[field] = values[field] or None
     values["features"] = _checked_features(data.features)
     external_id = _external_id(data.platform, data.product_url)
-    category = _active_category_name(db, data.category_id)
+    category = active_category_name(db, data.category_id)
+    filled = [field for field, column in CHECKED_FIELDS.items() if values[column] is not None]
+    manual = new_check(FieldSource.MANUAL, now)
+    field_checks = {field: (checks or {}).get(field, manual) for field in filled}
+    dates = [
+        datetime.fromisoformat(field_checks[field]["checked_at"])
+        for field in ("price", "commission_percent")
+        if field in field_checks
+    ]
     product = Product(
-        **values, id=uuid.uuid4(), external_id=external_id, values_checked_at=datetime.now(UTC)
+        **values,
+        id=uuid.uuid4(),
+        external_id=external_id,
+        field_checks=field_checks,
+        # A conferência vale pela data do dado mais antigo.
+        values_checked_at=min(dates),
     )
     _refresh_search_text(product)
     db.add(product)
@@ -210,6 +272,11 @@ def create_product(db: Session, actor: AdminUser, data: ProductCreate) -> Produc
     logged = {k: v for k, v in values.items() if k != "category_id"} | {"category": category}
     logged["features"] = values["features"] or None
     _record(db, actor, product, Action.CREATED, diff({}, logged))
+    return product
+
+
+def create_product(db: Session, actor: AdminUser, data: ProductCreate) -> Product:
+    product = add_product(db, actor, data)
     commit_or_conflict(db, CONFLICTS)
     return get_product(db, product.id)
 
@@ -219,8 +286,8 @@ def update_product(
 ) -> Product:
     product = get_active_product(db, product_id, lock=True)
     values = data.model_dump(exclude_unset=True)
-    if "notes" in values:
-        values["notes"] = values["notes"] or None
+    for field in values.keys() & set(OPTIONAL_TEXTS):
+        values[field] = values[field] or None
     if "features" in values:
         values["features"] = _checked_features(values["features"])
     external_id = product.external_id
@@ -231,7 +298,7 @@ def update_product(
     if "category_id" in values:
         if values["category_id"] != product.category_id:
             before["category"] = _category_label(db, product.category_id)
-            after["category"] = _active_category_name(db, values["category_id"])
+            after["category"] = active_category_name(db, values["category_id"])
         del before["category_id"], after["category_id"]
     changes = diff(before, after)
     if changes:
@@ -239,8 +306,15 @@ def update_product(
             setattr(product, field, value)
         product.external_id = external_id
         _refresh_search_text(product)
+        now = datetime.now(UTC)
         if changes.keys() & {"price", "commission_percent"}:
-            product.values_checked_at = datetime.now(UTC)
+            product.values_checked_at = now
+        checks = dict(product.field_checks)
+        for field in changes.keys() & CHECKED_FIELDS.keys():
+            checks.pop(field, None)
+            if getattr(product, CHECKED_FIELDS[field]) is not None:
+                checks[field] = new_check(FieldSource.MANUAL, now)
+        product.field_checks = checks
         _record(db, actor, product, Action.UPDATED, changes)
     commit_or_conflict(db, CONFLICTS)
     return get_product(db, product_id)
@@ -249,7 +323,13 @@ def update_product(
 def confirm_values(db: Session, actor: AdminUser, product_id: uuid.UUID) -> Product:
     """O usuário conferiu que preço e comissão continuam os mesmos."""
     product = get_active_product(db, product_id, lock=True)
-    product.values_checked_at = datetime.now(UTC)
+    now = datetime.now(UTC)
+    product.values_checked_at = now
+    product.field_checks = product.field_checks | {
+        field: new_check(FieldSource.MANUAL, now)
+        for field in ("price", "commission_percent")
+        if getattr(product, field) is not None
+    }
     _record(db, actor, product, Action.VALUES_CONFIRMED)
     db.commit()
     return get_product(db, product_id)
@@ -271,7 +351,7 @@ def restore_product(db: Session, actor: AdminUser, product_id: uuid.UUID) -> Pro
     changes = {}
     if product.category_id is not None:
         try:
-            _active_category_name(db, product.category_id)
+            active_category_name(db, product.category_id)
         except FieldError:
             # A categoria foi excluída nesse meio tempo.
             changes = diff(

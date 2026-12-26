@@ -1,4 +1,3 @@
-import re
 import uuid
 from datetime import date
 from typing import Annotated
@@ -6,9 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Response, UploadFile, status
 
 from app.core.clock import today
+from app.core.csv_http import csv_response, read_upload
 from app.core.types import Page, PageNumber, PageSize
 from app.modules.analytics import imports, service
-from app.modules.analytics.csv_format import MAX_FILE_BYTES, write_csv
+from app.modules.analytics.csv_format import write_csv
 from app.modules.analytics.models import MetricEntry
 from app.modules.analytics.schemas import (
     EntryInput,
@@ -44,19 +44,6 @@ def _out(entry: MetricEntry) -> EntryOut:
     return EntryOut.model_validate(entry)
 
 
-def _csv(content: str, filename: str) -> Response:
-    return Response(
-        content.encode(),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-def _upload(file: UploadFile) -> tuple[str, bytes]:
-    name = re.sub(r"[\x00-\x1f\x7f]", "", file.filename or "").strip()[-200:]
-    return name or "arquivo.csv", file.file.read(MAX_FILE_BYTES + 1)
-
-
 @router.get("/summary", response_model=Summary)
 def summary(db: DbSession, filters: FiltersDep):
     return service.summarize(db, filters)
@@ -70,13 +57,15 @@ def options(db: DbSession):
 @router.get("/export")
 def export(db: DbSession, filters: FiltersDep) -> Response:
     """CSV com os registros do filtro. O arquivo pode ser importado de volta."""
-    return _csv(write_csv(service.all_entries(db, filters)), f"resultados-{today():%Y-%m-%d}.csv")
+    return csv_response(
+        write_csv(service.all_entries(db, filters)), f"resultados-{today():%Y-%m-%d}.csv"
+    )
 
 
 @router.get("/template")
 def template() -> Response:
     """Só o cabeçalho, para não misturar números de exemplo com dados reais."""
-    return _csv(write_csv([]), "modelo-resultados.csv")
+    return csv_response(write_csv([]), "modelo-resultados.csv")
 
 
 @router.get("/entries", response_model=Page[EntryOut])
@@ -129,7 +118,7 @@ def restore_entry(entry_id: uuid.UUID, db: DbSession, admin: CurrentAdmin):
 @router.post("/imports/preview", response_model=ImportPreview)
 def preview_import(file: UploadFile, db: DbSession):
     """Lê e confere o arquivo. Nada é gravado."""
-    return imports.preview(db, *_upload(file))
+    return imports.preview(db, *read_upload(file))
 
 
 @router.post("/imports", response_model=ImportOut, status_code=status.HTTP_201_CREATED)
@@ -141,7 +130,7 @@ def confirm_import(
     accept_partial: Annotated[bool, Form()] = False,
 ):
     """Grava as linhas novas, com o mesmo arquivo e o `digest` que a prévia devolveu."""
-    return imports.confirm(db, admin, *_upload(file), digest, accept_partial)
+    return imports.confirm(db, admin, *read_upload(file), digest, accept_partial)
 
 
 @router.get("/imports", response_model=Page[ImportOut])

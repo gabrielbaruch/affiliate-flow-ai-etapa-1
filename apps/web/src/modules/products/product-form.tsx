@@ -7,6 +7,7 @@ import { apiSend } from "@/lib/api-client";
 import { parseDecimal, toInput } from "@/lib/format";
 import type { Category } from "@/modules/categories/types";
 
+import { AdFields } from "./ad-fields";
 import { PLATFORM_LABELS, type Product } from "./types";
 
 type Props = { categories: Category[]; product?: Product };
@@ -30,6 +31,10 @@ export function ProductForm({ categories, product }: Props) {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean),
+      description: text("description") || null,
+      seller: text("seller") || null,
+      rating: parseDecimal(text("rating")),
+      image_url: text("image_url") || null,
       notes: text("notes") || null,
     };
     setPending(true);
@@ -138,6 +143,8 @@ export function ProductForm({ categories, product }: Props) {
       <p className="hint" id="features-hint">
         Copie só o que está no anúncio. São os únicos atributos usados nos textos gerados.
       </p>
+
+      <AdFields values={product} />
 
       <label htmlFor="notes">Observações internas</label>
       <textarea

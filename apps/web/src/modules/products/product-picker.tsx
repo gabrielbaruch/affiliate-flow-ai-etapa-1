@@ -5,11 +5,11 @@ import { useEffect, useId, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import type { ProductRef } from "@/modules/media/types";
 
-import type { Page } from "./types";
+import type { Page, Platform } from "./types";
 
-type Props = { exclude: string[]; onPick: (product: ProductRef) => void; label: string };
+type Props = { exclude: string[]; onPick: (product: ProductRef) => void; label: string; platform?: Platform };
 
-export function ProductPicker({ exclude, onPick, label }: Props) {
+export function ProductPicker({ exclude, onPick, label, platform }: Props) {
   const id = useId();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<ProductRef[] | null>(null);
@@ -18,6 +18,7 @@ export function ProductPicker({ exclude, onPick, label }: Props) {
     let current = true;
     const timer = setTimeout(async () => {
       const search = new URLSearchParams({ q: query, page_size: "8", sort: "name" });
+      if (platform) search.set("platform", platform);
       const result = await apiSend<Page<ProductRef>>("GET", `/products?${search}`);
       if (current) setFound(result.ok ? result.data.items : []);
     }, 250);
@@ -25,7 +26,7 @@ export function ProductPicker({ exclude, onPick, label }: Props) {
       current = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, platform]);
 
   const options = found?.filter((product) => !exclude.includes(product.id));
   return (

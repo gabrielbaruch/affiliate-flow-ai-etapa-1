@@ -29,6 +29,7 @@ class Product(Base):
         CheckConstraint("platform IN ('shopee', 'mercado_livre')", name="platform_known"),
         CheckConstraint("price > 0", name="price_positive"),
         CheckConstraint("commission_percent BETWEEN 0 AND 100", name="commission_range"),
+        CheckConstraint("rating BETWEEN 0 AND 5", name="rating_range"),
         Index(
             "uq_products_platform_external_id_active",
             "platform",
@@ -52,6 +53,14 @@ class Product(Base):
     values_checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Copiadas do anúncio pelo usuário. São os únicos atributos citados nos textos gerados.
     features: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Dados do anúncio para consulta. Nulo quer dizer pendente de preenchimento.
+    description: Mapped[str | None] = mapped_column(Text)
+    seller: Mapped[str | None] = mapped_column(String(200))
+    rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
+    # Só o endereço. A imagem não é baixada; para usar, é preciso cadastrar em Mídia com licença.
+    image_url: Mapped[str | None] = mapped_column(String(2048))
+    # {"campo": {"source": "manual" ou "csv", "checked_at": data}}
+    field_checks: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     notes: Mapped[str | None] = mapped_column(Text)
     search_text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

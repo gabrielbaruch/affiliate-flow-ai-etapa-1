@@ -48,6 +48,7 @@ docker-compose.prod.yml  produção
 ```
 
 - [docs/produtos-e-links.md](docs/produtos-e-links.md): regras de cadastro, formatos de URL e pontuação
+- [docs/etapa-9b-importacao-e-backup.md](docs/etapa-9b-importacao-e-backup.md): importação, cópia de segurança e plano de volta
 - [docs/conteudo-e-midia.md](docs/conteudo-e-midia.md): geração de textos, versões, mídia e como trocar o provedor
 - [docs/videos.md](docs/videos.md): montagem, áudio, trilhas, exportação e falhas
 - [docs/publicacoes-e-pagina.md](docs/publicacoes-e-pagina.md): rascunhos, aprovação, pacote para publicar e página pública

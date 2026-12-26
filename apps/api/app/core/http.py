@@ -25,7 +25,11 @@ UPLOAD_PATH = "/api/v1/media"
 MAX_UPLOAD_BYTES = 51 * 1024 * 1024
 PROOF_PATH = re.compile(rf"{UPLOAD_PATH}/[0-9a-f-]{{36}}/license-proofs")
 MAX_PROOF_BODY_BYTES = 6 * 1024 * 1024
-CSV_PATHS = {"/api/v1/analytics/imports", "/api/v1/analytics/imports/preview"}
+CSV_PATHS = {
+    f"/api/v1{path}{step}"
+    for path in ("/analytics/imports", "/imports")
+    for step in ("", "/preview")
+}
 # 1 MB de arquivo e folga para os campos do formulário.
 MAX_CSV_BODY_BYTES = MAX_BODY_BYTES + 64 * 1024
 TOO_LARGE = "Envio grande demais."

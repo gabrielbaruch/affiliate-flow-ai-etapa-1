@@ -27,6 +27,25 @@ export type ScoreFactor = {
   rule: string;
 };
 
+export type FieldCheck = { source: "manual" | "csv"; checked_at: string };
+export const FIELD_SOURCES: Record<FieldCheck["source"], string> = {
+  manual: "Digitado no painel",
+  csv: "Importado de CSV",
+};
+
+export const PRODUCT_FIELDS: Record<string, string> = {
+  name: "nome",
+  description: "descrição",
+  price: "preço",
+  image_url: "imagem",
+  category: "categoria",
+  seller: "vendedor",
+  rating: "avaliação",
+  commission_percent: "comissão",
+  product_url: "URL original",
+  affiliate_url: "URL de afiliado",
+};
+
 export type Product = {
   id: string;
   name: string;
@@ -38,6 +57,12 @@ export type Product = {
   commission_percent: string | null;
   values_checked_at: string;
   features: string[];
+  description: string | null;
+  seller: string | null;
+  rating: string | null;
+  image_url: string | null;
+  field_checks: Record<string, FieldCheck>;
+  pending: string[];
   notes: string | null;
   created_at: string;
   deleted_at: string | null;

@@ -50,7 +50,7 @@ server {
     }
 
     # Envios: a API confere a sessão antes de aceitar o corpo, por isso ele não espera em disco aqui.
-    location ~ "^/api/v1/(media|media/[0-9a-f-]+/license-proofs|analytics/imports|analytics/imports/preview)$" {
+    location ~ "^/api/v1/(media|media/[0-9a-f-]+/license-proofs|(analytics/)?imports(/preview)?)$" {
         limit_req zone=api burst=40 nodelay;
         client_max_body_size 51m;
         include /etc/nginx/proxy.inc;

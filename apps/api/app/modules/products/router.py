@@ -22,9 +22,9 @@ PriceFilter = Annotated[Decimal | None, Query(ge=0, le=Decimal("9999999.99"))]
 
 
 def _out(product: Product) -> ProductOut:
+    computed = {"score": service.score_of(product), "pending": service.pending_fields(product)}
     return ProductOut.model_validate(
-        {field: getattr(product, field) for field in ProductOut.model_fields if field != "score"}
-        | {"score": service.score_of(product)},
+        {f: getattr(product, f) for f in ProductOut.model_fields if f not in computed} | computed,
         from_attributes=True,
     )
 

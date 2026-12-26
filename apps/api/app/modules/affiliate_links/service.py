@@ -73,10 +73,10 @@ def list_links(
     return list(rows), total
 
 
-def create_link(
-    db: Session, actor: AdminUser, product_id: uuid.UUID, data: AffiliateLinkCreate
+def add_link(
+    db: Session, actor: AdminUser, product: Product, data: AffiliateLinkCreate
 ) -> AffiliateLink:
-    product = get_active_product(db, product_id, lock=True)
+    """Prepara o link e o histórico; quem chama já travou o produto e confirma a transação."""
     _validate(product.platform, data.url)
     link = AffiliateLink(
         id=uuid.uuid4(),
@@ -96,6 +96,13 @@ def create_link(
         product_id=product.id,
         changes=diff({}, {"url": link.url, "label": link.label}),
     )
+    return link
+
+
+def create_link(
+    db: Session, actor: AdminUser, product_id: uuid.UUID, data: AffiliateLinkCreate
+) -> AffiliateLink:
+    link = add_link(db, actor, get_active_product(db, product_id, lock=True), data)
     commit_or_conflict(db, CONFLICTS)
     return link
 

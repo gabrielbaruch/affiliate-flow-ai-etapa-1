@@ -84,51 +84,53 @@ API e frontend recarregam sozinhos ao salvar arquivos em `apps/api/app` e `apps/
 docker compose down -v
 ```
 
+## Cópia de segurança
+
+Junta o banco e os vídeos gerados em um único arquivo cifrado com uma senha sua. Com o sistema no ar, na pasta do projeto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\backup.ps1
+```
+
+- A senha precisa de 12 caracteres ou mais e é pedida duas vezes. Ela não fica guardada em lugar nenhum: **sem ela a cópia não abre**.
+- O arquivo vai para `copias-affiliate-flow`, na sua pasta de usuário. Para outro lugar, acrescente `-Pasta D:\copias`.
+- O sistema continua funcionando durante a cópia, e o arquivo é aberto e conferido antes de aparecer como pronto.
+- Nenhuma cópia antiga é apagada. Apague você as que não quiser mais e guarde ao menos uma fora do computador.
+- O `.env` não entra na cópia. Para voltar em outro computador, instale normalmente e restaure: um `.env` novo serve.
+
+Para conferir uma cópia sem mudar nada, troque pelo nome do seu arquivo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\restaurar.ps1 -Arquivo "$HOME\copias-affiliate-flow\NOME-DO-ARQUIVO.copia" -Conferir
+```
+
+## Restaurar uma cópia
+
+**Troca os dados atuais pelos da cópia.** Com o sistema no ar:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\restaurar.ps1 -Arquivo "$HOME\copias-affiliate-flow\NOME-DO-ARQUIVO.copia"
+```
+
+O script abre e confere tudo antes, pede que você digite `RESTAURAR` e só troca os dados depois que o banco da cópia foi montado ao lado do atual. Se algo falhar até ali, o sistema continua como estava. Os dados substituídos ficam guardados dentro do Docker até a próxima restauração. Entre com a senha do painel que valia na data da cópia.
+
+Uma cópia de versão antiga pode ser restaurada em uma mais nova; o contrário é recusado.
+
+Arquivos `backup.dump` feitos à mão em etapas anteriores continuam válidos; os comandos estão em [validacao-windows.md](validacao-windows.md), parte 5.
+
 ## Atualizar para uma etapa nova
 
 Seus dados ficam em volumes do Docker, fora da pasta do projeto.
 
-1. Na pasta atual, faça uma cópia de segurança do banco:
-
-   ```powershell
-   docker compose exec postgres pg_dump -U postgres -d affiliate_flow -Fc -f /tmp/backup.dump
-   ```
-
-   ```powershell
-   docker compose cp postgres:/tmp/backup.dump .\backup.dump
-   ```
-
-2. Pare o sistema com `docker compose down`, **sem** `-v`.
-3. Extraia o ZIP novo em outra pasta e copie para ela o arquivo `.env` da pasta antiga. Não rode o `setup.ps1`: senhas novas não abririam o banco existente.
-4. Na pasta nova, suba o sistema. As migrações são aplicadas sozinhas, também se você pular uma etapa:
+1. Extraia o ZIP novo em outra pasta e copie para ela o arquivo `.env` da pasta antiga. Não rode o `setup.ps1`: senhas novas não abririam o banco existente.
+2. Com o sistema **ainda no ar**, abra o PowerShell na pasta nova e faça a cópia de segurança com o `backup.ps1`, como acima.
+3. Na pasta nova, suba o sistema. As migrações são aplicadas sozinhas, também se você pular uma etapa:
 
    ```powershell
    docker compose up -d --build --wait
    ```
 
-O arquivo `backup.dump` não inclui os vídeos gerados, que ficam em outro volume e podem ser gerados de novo. Baixe pelo painel os que quiser guardar.
-
-## Restaurar a cópia do banco
-
-**Substitui os dados atuais pelos do arquivo.** Com o sistema no ar, na pasta do projeto:
-
-```powershell
-docker compose stop web api worker
-```
-
-```powershell
-docker compose cp .\backup.dump postgres:/tmp/backup.dump
-```
-
-```powershell
-docker compose exec postgres pg_restore -U postgres -d affiliate_flow --clean --if-exists --single-transaction --exit-on-error /tmp/backup.dump
-```
-
-```powershell
-docker compose up -d --wait
-```
-
-Se algo falhar no terceiro comando, o banco continua como estava.
+Nunca use `docker compose down -v`: o `-v` apaga os dados. Para voltar à versão anterior, veja o plano de volta no documento da etapa.
 
 ## Problemas comuns
 

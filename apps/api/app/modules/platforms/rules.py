@@ -39,6 +39,11 @@ def _parse(url: str) -> SplitResult:
     return parts
 
 
+def check_url(url: str) -> None:
+    """Só a forma: https, sem usuário, porta ou caracteres estranhos."""
+    _parse(url)
+
+
 def _shopee_product(parts: SplitResult) -> str | None:
     if parts.hostname not in {"shopee.com.br", "www.shopee.com.br"}:
         return None
@@ -82,6 +87,7 @@ def _is_mercado_livre_affiliate(parts: SplitResult) -> bool:
 @dataclass(frozen=True)
 class PlatformRules:
     label: str
+    hosts: tuple[str, ...]
     product_id: Callable[[SplitResult], str | None]
     product_example: str
     is_affiliate: Callable[[SplitResult], bool]
@@ -91,6 +97,7 @@ class PlatformRules:
 RULES = {
     Platform.SHOPEE: PlatformRules(
         "Shopee",
+        ("shopee.com.br", "shope.ee"),
         _shopee_product,
         "https://shopee.com.br/Nome-do-produto-i.123.456",
         _is_shopee_affiliate,
@@ -98,6 +105,7 @@ RULES = {
     ),
     Platform.MERCADO_LIVRE: PlatformRules(
         "Mercado Livre",
+        ("mercadolivre.com.br", "mercadolivre.com", "meli.la"),
         _mercado_livre_product,
         "https://produto.mercadolivre.com.br/MLB-123456-nome ou "
         "https://www.mercadolivre.com.br/nome/p/MLB123456",
@@ -125,3 +133,30 @@ def validate_affiliate_url(platform: Platform, url: str) -> None:
             f"Não parece um link oficial de afiliado: {rules.label}. "
             f"Exemplo: {rules.affiliate_example}"
         )
+
+
+@dataclass(frozen=True)
+class RecognizedUrl:
+    platform: Platform
+    # Nulo nos links de afiliado: o endereço curto não diz qual é o produto.
+    external_id: str | None
+
+    @property
+    def is_affiliate(self) -> bool:
+        return self.external_id is None
+
+
+def recognize_url(url: str) -> RecognizedUrl:
+    """Descobre a plataforma e o tipo do endereço só pelo texto, sem abrir a página."""
+    parts = _parse(url)
+    for platform, rules in RULES.items():
+        if not any(parts.hostname == h or parts.hostname.endswith(f".{h}") for h in rules.hosts):
+            continue
+        if external_id := rules.product_id(parts):
+            return RecognizedUrl(platform, external_id)
+        if rules.is_affiliate(parts):
+            return RecognizedUrl(platform, None)
+        raise InvalidUrlError(
+            f"É da plataforma {rules.label}, mas não é página de produto nem link de afiliado."
+        )
+    raise InvalidUrlError("Só são aceitos endereços da Shopee e do Mercado Livre.")

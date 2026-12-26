@@ -9,6 +9,8 @@ import { type ChangeEvent, HistoryList } from "@/modules/history/history-list";
 import { ContentSection } from "@/modules/content/content-section";
 import type { ContentListItem } from "@/modules/content/types";
 import { MediaSection } from "@/modules/media/media-section";
+import { FieldChecks } from "@/modules/products/field-checks";
+import { PendingFields } from "@/modules/products/pending-fields";
 import { ProductForm } from "@/modules/products/product-form";
 import { ScoreBreakdown } from "@/modules/products/score-breakdown";
 import type { Page, Product } from "@/modules/products/types";
@@ -79,6 +81,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <section aria-labelledby="checked-title">
             <h2 id="checked-title">Conferência dos valores</h2>
             <p>Preço e comissão conferidos em {formatDateTime(product.values_checked_at)}.</p>
+            <p>
+              <PendingFields fields={product.pending} />
+            </p>
+            <FieldChecks checks={product.field_checks} />
             <p>
               <a href={product.product_url} target="_blank" rel="noopener noreferrer">
                 Abrir a página do produto
