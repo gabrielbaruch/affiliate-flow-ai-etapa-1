@@ -1,0 +1,383 @@
+"""Monta o MP4: uma etapa por cena, depois a junção com o áudio e a verificação do arquivo.
+
+Não conhece banco nem fila. Recebe arquivos locais e grava um arquivo local.
+"""
+
+import hashlib
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from PIL import Image
+
+from app.core import ffmpeg
+from app.modules.video.overlays import caption_image, foreground, split_caption, still
+from app.modules.video.templates import HEIGHT, WIDTH, Template
+
+FPS = 30
+SAMPLE_RATE = 48_000
+SAMPLES_PER_FRAME = SAMPLE_RATE // FPS
+ZOOM = 0.08
+MUSIC_FADE_SECONDS = 1.5
+DEADLINE_SECONDS = 25 * 60
+
+
+class RenderError(Exception):
+    """Falha explicada ao usuário; detail guarda a saída técnica."""
+
+    def __init__(self, message: str, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail
+
+
+@dataclass(frozen=True)
+class Profile:
+    key: str
+    scale: float
+    preset: str
+    crf: int
+    maxrate: str
+    bufsize: str
+
+    @property
+    def width(self) -> int:
+        return round(WIDTH * self.scale)
+
+    @property
+    def height(self) -> int:
+        return round(HEIGHT * self.scale)
+
+
+PROFILES = {
+    "preview": Profile("preview", 0.5, "ultrafast", 28, "2M", "4M"),
+    "export": Profile("export", 1, "medium", 20, "8M", "16M"),
+}
+
+
+@dataclass(frozen=True)
+class Source:
+    path: Path
+    kind: str
+    content_type: str
+
+
+@dataclass(frozen=True)
+class SceneInput:
+    frames: int
+    source: Source | None = None
+    text: str = ""
+    caption: str = ""
+    cover: bool = True
+    motion: bool = True
+    clip_start: float = 0
+    clip_volume: float = 0
+
+    @property
+    def seconds(self) -> float:
+        return self.frames / FPS
+
+
+@dataclass(frozen=True)
+class RenderInput:
+    template: Template
+    scenes: list[SceneInput]
+    disclosure: bool = True
+    narration: Source | None = None
+    narration_volume: float = 1
+    soundtrack: Source | None = None
+    soundtrack_volume: float = 0.2
+
+    @property
+    def frames(self) -> int:
+        return sum(scene.frames for scene in self.scenes)
+
+
+@dataclass(frozen=True)
+class RenderResult:
+    size_bytes: int
+    sha256: str
+    width: int
+    height: int
+    duration_ms: int
+    has_sound: bool
+
+
+class _Renderer:
+    def __init__(
+        self,
+        data: RenderInput,
+        profile: Profile,
+        folder: Path,
+        on_progress: Callable[[int], None],
+    ) -> None:
+        self.data = data
+        self.profile = profile
+        self.folder = folder
+        self.on_progress = on_progress
+        self.deadline = time.monotonic() + DEADLINE_SECONDS
+
+    def _ffmpeg(
+        self, args: list[str], failure: str, first: int, last: int, frames: int
+    ) -> dict[str, str]:
+        """first e last: trecho do progresso total (0 a 100) coberto por esta etapa."""
+
+        def advance(progress: dict[str, str]) -> None:
+            done = min(int(progress.get("frame") or 0) / frames, 1)
+            self.on_progress(int(first + (last - first) * done))
+
+        self.on_progress(first)
+        try:
+            return ffmpeg.run(
+                args, timeout=max(self.deadline - time.monotonic(), 1), on_progress=advance
+            )
+        except ffmpeg.FfmpegError as exc:
+            if exc.timed_out:
+                raise RenderError(
+                    "A renderização passou do tempo limite. Use menos cenas ou clipes menores.",
+                    exc.detail,
+                ) from exc
+            if "No space left on device" in exc.detail:
+                raise RenderError("Falta espaço em disco para gerar o vídeo.", exc.detail) from exc
+            detail = exc.detail.replace(f"{self.folder}/", "")
+            raise RenderError(failure, detail) from exc
+
+    def _save(self, image: Image.Image, name: str) -> Path:
+        if image.size != (self.profile.width, self.profile.height):
+            image = image.resize(
+                (self.profile.width, self.profile.height), Image.Resampling.LANCZOS
+            )
+        path = self.folder / name
+        image.save(path, compress_level=1)
+        return path
+
+    def _video_args(self) -> list[str]:
+        p = self.profile
+        # Todas as cenas usam os mesmos parâmetros, condição para juntá-las sem recodificar.
+        return [
+            *("-c:v", "libx264", "-preset", p.preset, "-crf", str(p.crf)),
+            *("-maxrate", p.maxrate, "-bufsize", p.bufsize, "-profile:v", "high"),
+            *("-pix_fmt", "yuv420p", "-g", str(FPS * 2), "-r", str(FPS)),
+            *("-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"),
+            *("-color_range", "tv", "-video_track_timescale", str(FPS * 512)),
+        ]
+
+    def _media_chain(self, scene: SceneInput, index: int) -> tuple[list[str], str]:
+        """Argumentos de entrada e filtros que deixam a mídia no tamanho da moldura."""
+        scale = self.profile.scale
+        width, height = (round(side * scale / 2) * 2 for side in self.data.template.frame[2:])
+        source = scene.source
+        if source.kind == "image":
+            # O dobro do tamanho deixa a aproximação suave, sem tremor.
+            factor = 2 if scene.motion else 1
+            size = (width * factor, height * factor)
+            path = self.folder / f"foto{index}.png"
+            try:
+                still(source.path, size, cover=scene.cover).save(path, compress_level=1)
+            except OSError as exc:
+                raise RenderError(f"Cena {index}: não foi possível ler a imagem.") from exc
+            zoom = f"1+{ZOOM}*on/{scene.frames}" if scene.motion else "1"
+            return ["-i", str(path)], (
+                f"zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
+                f":d={scene.frames}:s={width}x{height}:fps={FPS}"
+            )
+        args = [
+            "-ss",
+            f"{scene.clip_start:.3f}",
+            *ffmpeg.source_args(source.path, source.content_type),
+        ]
+        cover = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
+        # Clipe mais curto que a cena: o último quadro fica parado até o fim.
+        hold = "setsar=1,tpad=stop_mode=clone:stop=-1"
+        if scene.cover:
+            return args, f"setpts=PTS-STARTPTS,fps={FPS},{cover},{hold}"
+        small = f"{max(width // 16, 1) * 2}:{max(height // 16, 1) * 2}"
+        return args, (
+            f"setpts=PTS-STARTPTS,fps={FPS},split[a][b];"
+            f"[a]{cover},scale={small},gblur=sigma=14,scale={width}:{height},setsar=1[blur];"
+            f"[b]scale={width}:{height}:force_original_aspect_ratio=decrease,setsar=1[whole];"
+            f"[blur][whole]overlay=(W-w)/2:(H-h)/2,{hold}"
+        )
+
+    def _scene(self, index: int, scene: SceneInput, first: int, last: int) -> Path:
+        template, profile = self.data.template, self.profile
+        background = template.background.replace("#", "0x")
+        inputs: list[str] = []
+        steps = [
+            f"color=c={background}:s={profile.width}x{profile.height}:r={FPS},format=gbrp[base]"
+        ]
+        layers = 0
+        previous = "base"
+        if scene.source:
+            media_args, chain = self._media_chain(scene, index)
+            inputs += media_args
+            x, y = (round(side * profile.scale) for side in template.frame[:2])
+            steps.append(f"[0:v]{chain}[media]")
+            steps.append(f"[base][media]overlay={x}:{y}:format=gbrp[withmedia]")
+            previous, layers = "withmedia", 1
+
+        def add_layer(image: Image.Image, enable: str = "") -> None:
+            nonlocal previous, layers
+            path = self._save(image, f"camada{index}_{layers}.png")
+            inputs.extend(("-i", str(path)))
+            steps.append(f"[{previous}][{layers}:v]overlay=0:0:format=gbrp{enable}[l{layers}]")
+            previous, layers = f"l{layers}", layers + 1
+
+        add_layer(
+            foreground(
+                template,
+                scene.text,
+                has_media=scene.source is not None,
+                disclosure=self.data.disclosure,
+            )
+        )
+        for part in split_caption(template, scene.caption, scene.seconds):
+            enable = f":enable='gte(t,{part.start:.4f})*lt(t,{part.end:.4f})'"
+            add_layer(caption_image(template, part.text), enable)
+
+        finish = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+        fade = min(template.fade_seconds, scene.seconds / 4)
+        if fade:
+            finish = (
+                f"fade=t=in:st=0:d={fade:.3f}:c={background},"
+                f"fade=t=out:st={scene.seconds - fade:.3f}:d={fade:.3f}:c={background},{finish}"
+            )
+        steps.append(f"[{previous}]{finish}[out]")
+        target = self.folder / f"cena{index}.mp4"
+        args = [*inputs, "-filter_complex", ";".join(steps), "-map", "[out]", "-an"]
+        args += ["-frames:v", str(scene.frames), *self._video_args(), str(target)]
+        self._ffmpeg(
+            args, f"Cena {index}: não foi possível montar a imagem.", first, last, scene.frames
+        )
+        return target
+
+    def _clip_audio(self, index: int, scene: SceneInput) -> Path | None:
+        source = scene.source
+        if not (source and source.kind == "video" and scene.clip_volume):
+            return None
+        if not ffmpeg.has_audio(source.path, source.content_type):
+            return None
+        target = self.folder / f"som{index}.wav"
+        samples = scene.frames * SAMPLES_PER_FRAME
+        args = ["-ss", f"{scene.clip_start:.3f}"]
+        args += ffmpeg.source_args(source.path, source.content_type)
+        args += ["-map", "0:a:0", "-af"]
+        args += [
+            f"aresample={SAMPLE_RATE},volume={scene.clip_volume:.2f},atrim=end_sample={samples}"
+        ]
+        args += ["-ac", "2", "-c:a", "pcm_s16le", str(target)]
+        failure = f"Cena {index}: não foi possível ler o som do vídeo."
+        percent = 88
+        self._ffmpeg(args, failure, percent, percent, 1)
+        return target
+
+    def _audio_graph(self, first_input: int) -> tuple[list[str], str, bool]:
+        """Entradas, filtros e se há algum som. Sem nenhum, a faixa sai em silêncio."""
+        data = self.data
+        total = data.frames * SAMPLES_PER_FRAME
+        layout = f"aformat=sample_fmts=fltp:sample_rates={SAMPLE_RATE}:channel_layouts=stereo"
+        inputs: list[str] = []
+        steps = [f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=end_sample={total}[silence]"]
+        tracks = ["[silence]"]
+        number = first_input
+
+        elapsed = 0
+        for index, scene in enumerate(data.scenes, start=1):
+            if clip := self._clip_audio(index, scene):
+                inputs += ["-i", str(clip)]
+                delay = f"adelay={elapsed * SAMPLES_PER_FRAME}S:all=1"
+                steps.append(f"[{number}:a]{layout},{delay}[clip{index}]")
+                tracks.append(f"[clip{index}]")
+                number += 1
+            elapsed += scene.frames
+
+        if data.narration:
+            source = data.narration
+            inputs += ffmpeg.source_args(source.path, source.content_type)
+            chain = f"[{number}:a:0]{layout},volume={data.narration_volume:.2f}"
+            if data.soundtrack:
+                steps.append(f"{chain},asplit[voice][key]")
+            else:
+                steps.append(f"{chain}[voice]")
+            tracks.append("[voice]")
+            number += 1
+
+        if data.soundtrack:
+            source = data.soundtrack
+            inputs += ["-stream_loop", "-1", *ffmpeg.source_args(source.path, source.content_type)]
+            seconds = data.frames / FPS
+            fade = min(MUSIC_FADE_SECONDS, seconds / 4)
+            chain = (
+                f"[{number}:a:0]{layout},atrim=end_sample={total},"
+                f"volume={data.soundtrack_volume:.2f},"
+                f"afade=t=out:st={seconds - fade:.3f}:d={fade:.3f}"
+            )
+            if data.narration:
+                # A trilha abaixa sozinha enquanto há voz.
+                steps.append(f"{chain}[music]")
+                steps.append("[key]apad[keypad]")
+                steps.append(
+                    "[music][keypad]sidechaincompress="
+                    "threshold=0.02:ratio=6:attack=30:release=500[ducked]"
+                )
+                tracks.append("[ducked]")
+            else:
+                steps.append(f"{chain}[music]")
+                tracks.append("[music]")
+
+        mix = f"amix=inputs={len(tracks)}:duration=first:normalize=0"
+        steps.append(f"{''.join(tracks)}{mix},alimiter=limit=0.95:level=0[sound]")
+        return inputs, ";".join(steps), len(tracks) > 1
+
+    def _join(self, scenes: list[Path]) -> tuple[Path, bool]:
+        listing = self.folder / "cenas.txt"
+        listing.write_text("".join(f"file '{path.name}'\n" for path in scenes))
+        audio_inputs, graph, has_sound = self._audio_graph(first_input=1)
+        target = self.folder / "video.mp4"
+        args = ["-f", "concat", "-i", str(listing), *audio_inputs, "-filter_complex", graph]
+        args += ["-map", "0:v", "-map", "[sound]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k"]
+        # Sem os metadados das mídias de origem, que podem trazer localização.
+        args += ["-map_metadata", "-1", "-movflags", "+faststart", str(target)]
+        self._ffmpeg(args, "Não foi possível juntar as cenas e o áudio.", 90, 94, self.data.frames)
+        return target, has_sound
+
+    def _verify(self, path: Path, has_sound: bool) -> RenderResult:
+        """Decodifica o arquivo inteiro e confere imagem, som, duração e tamanho."""
+        source = ["-xerror", "-i", str(path)]
+        failure = "O arquivo gerado não passou na verificação."
+        frames = self.data.frames
+        video = self._ffmpeg([*source, "-map", "0:v:0", "-f", "null", "-"], failure, 94, 98, frames)
+        audio = self._ffmpeg([*source, "-map", "0:a:0", "-f", "null", "-"], failure, 98, 99, frames)
+        sample = self.folder / "amostra.png"
+        self._ffmpeg([*source, "-frames:v", "1", str(sample)], failure, 99, 99, 1)
+        with Image.open(sample) as image:
+            size = image.size
+        drawn = int(video["frame"])
+        audio_ms = int(audio["out_time_us"]) // 1000
+        expected_ms = frames * 1000 // FPS
+        wanted = (self.profile.width, self.profile.height)
+        if drawn != frames or size != wanted or abs(audio_ms - expected_ms) > 100:
+            raise RenderError(
+                failure,
+                f"quadros {drawn} de {frames}; tamanho {size} de {wanted};"
+                f" áudio {audio_ms} ms de {expected_ms} ms",
+            )
+        with path.open("rb") as file:
+            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        return RenderResult(path.stat().st_size, digest, *size, expected_ms, has_sound)
+
+    def render(self) -> tuple[Path, RenderResult]:
+        scenes, done = [], 0
+        for index, scene in enumerate(self.data.scenes, start=1):
+            first = 88 * done // self.data.frames
+            done += scene.frames
+            scenes.append(self._scene(index, scene, first, 88 * done // self.data.frames))
+        joined, has_sound = self._join(scenes)
+        return joined, self._verify(joined, has_sound)
+
+
+def render(
+    data: RenderInput, profile: Profile, folder: Path, on_progress: Callable[[int], None]
+) -> tuple[Path, RenderResult]:
+    """folder recebe os arquivos temporários e o resultado; quem chama a apaga depois."""
+    return _Renderer(data, profile, folder, on_progress).render()

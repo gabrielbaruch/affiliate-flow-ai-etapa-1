@@ -1,0 +1,48 @@
+[project]
+name = "affiliate-flow-api"
+version = "0.1.0"
+description = "AFFILIATE FLOW AI - API e worker"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.20,<2",
+    "argon2-cffi>=25.1,<26",
+    "celery[redis]>=5.7,<6",
+    "fastapi>=0.168,<0.169",
+    "psycopg[binary]>=3.3,<4",
+    "pydantic[email]>=2.12,<3",
+    "pillow>=12,<13",
+    "pydantic-settings>=2.16,<3",
+    "python-multipart>=0.0.20,<1",
+    "sqlalchemy>=2.1,<2.2",
+    "uvicorn[standard]>=0.58,<0.59",
+    "imageio-ffmpeg>=0.6,<0.7",
+]
+
+[dependency-groups]
+dev = [
+    "av>=15",
+    "httpx2>=2.18,<3",
+    "numpy>=2",
+    "pytest>=9.2,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DTZ"]
+# B008: Depends() em valores padrao e o idioma do FastAPI.
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

@@ -1,0 +1,54 @@
+# Testes automatizados em uma pilha separada: outro projeto, outra rede e banco em memória.
+# Não lê o .env e não alcança os dados de desenvolvimento.
+#   docker compose -f docker-compose.test.yml run --rm --build api-tests
+#   docker compose -f docker-compose.test.yml down
+name: affiliate-flow-ai-test
+
+services:
+  postgres-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: affiliate_flow_test
+      POSTGRES_PASSWORD: somente-teste-super
+      DB_OWNER_PASSWORD: somente-teste-owner
+      DB_APP_PASSWORD: somente-teste-app
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "affiliate_flow_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [test]
+
+  redis-test:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--requirepass", "somente-teste-redis"]
+    networks: [test]
+
+  api-tests:
+    image: affiliate-flow-api:test
+    build:
+      context: ./apps/api
+      target: test
+    environment:
+      APP_ENV: test
+      DB_HOST: postgres-test
+      DB_NAME: affiliate_flow_test
+      DB_USER: affiliate_app
+      DB_PASSWORD: somente-teste-app
+      TEST_DB_OWNER_USER: affiliate_owner
+      TEST_DB_OWNER_PASSWORD: somente-teste-owner
+      REDIS_HOST: redis-test
+      REDIS_PASSWORD: somente-teste-redis
+      ALLOWED_HOSTS: testserver
+      ALLOWED_ORIGINS: http://testserver
+    depends_on:
+      postgres-test: { condition: service_healthy }
+      redis-test: { condition: service_started }
+    networks: [test]
+
+networks:
+  test:
+    internal: true

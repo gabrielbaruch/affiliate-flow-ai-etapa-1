@@ -1,0 +1,18 @@
+"""Executa as migrações. Use as credenciais do papel affiliate_owner (serviço migrate)."""
+
+from logging.config import fileConfig
+
+from alembic import context
+from app.core.database import get_engine
+from app.core.models import Base
+
+if context.config.config_file_name:
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
+
+if context.is_offline_mode():
+    raise SystemExit("Modo offline não suportado; rode com o banco no ar.")
+
+with get_engine().connect() as connection:
+    context.configure(connection=connection, target_metadata=Base.metadata)
+    with context.begin_transaction():
+        context.run_migrations()

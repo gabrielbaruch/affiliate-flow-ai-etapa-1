@@ -1,0 +1,125 @@
+import Link from "next/link";
+
+import { formatDate, formatDateTime, formatNumber, formatPrice } from "@/lib/format";
+import { KIND_LABELS, LICENSE_LABELS, ORIGIN_LABELS } from "@/modules/media/types";
+import { PLATFORM_LABELS } from "@/modules/products/types";
+
+type Value = string | string[] | null;
+export type ChangeEvent = {
+  id: number;
+  entity_type: "product" | "affiliate_link" | "image" | "media" | "content" | "video" | "category";
+  entity_label: string;
+  product_id: string | null;
+  action: "created" | "updated" | "deleted" | "restored" | "values_confirmed";
+  changes: Record<string, { from: Value; to: Value }>;
+  created_at: string;
+};
+
+const TITLES: Record<string, string> = {
+  "product.created": "Produto cadastrado",
+  "product.updated": "Produto alterado",
+  "product.deleted": "Produto excluído",
+  "product.restored": "Produto restaurado",
+  "product.values_confirmed": "Preço e comissão conferidos",
+  "affiliate_link.created": "Link adicionado",
+  "affiliate_link.updated": "Link alterado",
+  "affiliate_link.deleted": "Link excluído",
+  "image.created": "Imagem enviada",
+  "image.deleted": "Imagem excluída",
+  "media.created": "Mídia enviada",
+  "media.updated": "Mídia alterada",
+  "media.deleted": "Mídia excluída",
+  "media.restored": "Mídia restaurada",
+  "content.created": "Conteúdo criado",
+  "content.updated": "Nova versão de conteúdo",
+  "content.deleted": "Conteúdo excluído",
+  "content.restored": "Conteúdo restaurado",
+  "video.created": "Vídeo criado",
+  "video.updated": "Vídeo alterado",
+  "video.deleted": "Vídeo excluído",
+  "video.restored": "Vídeo restaurado",
+  "category.created": "Categoria criada",
+  "category.updated": "Categoria renomeada",
+  "category.deleted": "Categoria excluída",
+};
+
+const FIELDS: Record<string, string> = {
+  name: "Nome",
+  platform: "Plataforma",
+  product_url: "URL do produto",
+  category: "Categoria",
+  price: "Preço",
+  commission_percent: "Comissão",
+  notes: "Observações",
+  url: "Link",
+  label: "Identificação",
+  features: "Características",
+  title: "Título",
+  kind: "Tipo",
+  origin: "Origem",
+  source_url: "Endereço da fonte",
+  license: "Licença",
+  license_note: "Detalhes da licença",
+  attribution: "Crédito",
+  license_expires_on: "Validade da licença",
+  license_proof: "Comprovante da licença",
+  products: "Produtos",
+  version: "Versão",
+  authorization_source: "Autorização",
+  authorization_note: "Detalhes da autorização",
+};
+
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  platform: PLATFORM_LABELS,
+  kind: KIND_LABELS,
+  origin: ORIGIN_LABELS,
+  license: LICENSE_LABELS,
+  // Eventos gravados na Etapa 2.
+  authorization_source: {
+    own: "Foto própria",
+    platform_affiliate_material: "Material do programa de afiliados",
+    seller_permission: "Autorização do vendedor ou fabricante",
+    licensed: "Imagem licenciada",
+  },
+};
+
+function show(field: string, value: Value): string {
+  if (value === null || value.length === 0) return "vazio";
+  if (Array.isArray(value)) return value.join("; ");
+  if (field === "price") return formatPrice(value);
+  if (field === "commission_percent") return `${formatNumber(value)}%`;
+  if (field === "license_expires_on") return formatDate(value);
+  return VALUE_LABELS[field]?.[value] ?? value;
+}
+
+type Props = { events: ChangeEvent[]; showEntity?: boolean };
+
+export function HistoryList({ events, showEntity = false }: Props) {
+  if (events.length === 0) return <p className="muted">Nenhuma alteração registrada.</p>;
+  return (
+    <ol className="history">
+      {events.map((event) => (
+        <li key={event.id}>
+          <div className="factor-head">
+            <strong>{TITLES[`${event.entity_type}.${event.action}`]}</strong>
+            <time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>
+          </div>
+          {showEntity &&
+            (event.product_id ? (
+              <Link href={`/produtos/${event.product_id}`}>{event.entity_label}</Link>
+            ) : (
+              <span>{event.entity_label}</span>
+            ))}
+          {Object.entries(event.changes).map(([field, { from, to }]) => (
+            <p key={field} className="muted">
+              {FIELDS[field] ?? field}:{" "}
+              {event.action === "created"
+                ? show(field, to)
+                : `de ${show(field, from)} para ${show(field, to)}`}
+            </p>
+          ))}
+        </li>
+      ))}
+    </ol>
+  );
+}

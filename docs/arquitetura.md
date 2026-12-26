@@ -1,0 +1,58 @@
+# Arquitetura
+
+```
+navegador ──> web (Next.js :3000) ──/api──> api (FastAPI :8000) ──> PostgreSQL
+                                               │                        ▲
+                                               ├──> Redis ──> worker (Celery + FFmpeg)
+                                               │                        │
+                                               └── volume video_files <─┘
+```
+
+O navegador usa só a origem do Next.js, que repassa `/api`. Por isso não há CORS, e o cookie fica na mesma origem.
+
+## Autenticação
+
+- **Administrador único.** Criado apenas por linha de comando; não há cadastro pela web. Uma restrição única no banco impede o segundo registro, mesmo com chamadas simultâneas.
+- **Senha** com Argon2id, de 12 a 128 caracteres.
+- **Sessão no servidor.** O cookie leva um token aleatório de 256 bits (`HttpOnly`, `SameSite=Strict`); o banco guarda só o SHA-256. Sair ou trocar a senha invalida a sessão na hora. Expira em 60 minutos sem uso ou 12 horas no total.
+- **CSRF.** Todo método que altera estado exige `Origin` conhecida, o que vale também para chamadas por `curl`.
+- **Força bruta.** 5 tentativas por e-mail e 20 por IP a cada 15 minutos, contadas no Redis antes de verificar a senha. Sem Redis, o login é recusado (503).
+- **Respostas** iguais para senha errada e e-mail inexistente; erros de validação não devolvem o que foi digitado.
+
+Limitação conhecida: atrás do Next.js, a API enxerga o IP do container `web`, então o limite por IP é compartilhado. Isso precisa ser revisto antes de publicar o sistema.
+
+## Isolamento de dados
+
+| Camada | Como |
+|---|---|
+| Papéis do banco | `affiliate_app` (API e worker) só lê e grava linhas; `affiliate_owner` (migrações) altera a estrutura. A API não recebe a senha do dono |
+| Exclusão e histórico | O papel `affiliate_app` não tem permissão de `DELETE` em produtos, links, mídias, comprovantes, conteúdos, vídeos, tarefas de vídeo e categorias, nem de `UPDATE` ou `DELETE` no histórico, nas versões de conteúdo e nos comprovantes de licença |
+| Rede | PostgreSQL e Redis não abrem portas no computador; o container `web` não os alcança |
+| Portas | Painel e API atendem só em `127.0.0.1` |
+| Testes | Containers, rede sem acesso externo e banco em memória próprios; a suíte se recusa a rodar fora de um banco `_test` |
+| Redis | Bancos separados: 0 aplicação, 1 fila, 2 resultados |
+| Sessões | Encerrar uma sessão não afeta as demais |
+
+Não há separação por cliente ou usuário (multi-tenant), porque o sistema tem um administrador só.
+
+## Produção de vídeos
+
+1. A API confere as licenças, grava uma tarefa com uma cópia das cenas e a envia à fila.
+2. O worker confere as licenças de novo, renderiza em pasta temporária, verifica o arquivo e só então o move para o volume `video_files`.
+3. A cada segundo o worker grava o andamento. Se a tarefa foi cancelada, ele encerra o FFmpeg.
+4. Uma rotina por minuto marca como falha a tarefa sem sinal há 3 minutos e reenvia a que ficou esquecida na fila.
+
+O FFmpeg 7.0.2 vem do pacote Python `imageio-ffmpeg`, com versão fixa no `uv.lock`. O formato de cada arquivo é imposto pela assinatura e só arquivos locais podem ser abertos, então um arquivo disfarçado não faz o FFmpeg acessar outro endereço. `app/modules/video/renderer.py` não conhece banco nem fila.
+
+## Criar um módulo novo
+
+1. API: crie `app/modules/<nome>/` e registre o router em `app/main.py`. Use `CurrentAdmin` ou `dependencies=[Depends(require_admin)]`; um teste falha se uma rota nova ficar sem login.
+2. Se houver tabelas, importe os modelos em `app/core/models.py` e gere a migração:
+
+   ```powershell
+   docker compose run --rm migrate alembic revision --autogenerate --rev-id 0005 -m "descricao"
+   ```
+
+   Revise o arquivo gerado e aplique com `docker compose run --rm migrate alembic upgrade head`.
+3. Tarefas em segundo plano: inclua o módulo em `include`, em `app/worker/celery_app.py`.
+4. Web: crie `src/modules/<nome>/` e chame `requireAdmin()` no início de cada página protegida.

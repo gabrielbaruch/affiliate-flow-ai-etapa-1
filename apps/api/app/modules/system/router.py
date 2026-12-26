@@ -1,0 +1,24 @@
+import logging
+
+from fastapi import APIRouter, Depends
+
+from app.modules.auth.dependencies import require_admin
+from app.modules.health.service import readiness
+from app.worker.celery_app import celery_app
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/system", tags=["system"], dependencies=[Depends(require_admin)])
+
+
+def _check_worker() -> str:
+    try:
+        return "ok" if celery_app.control.ping(timeout=1.0) else "error"
+    except Exception as exc:
+        logger.error("health_falhou item=worker tipo=%s", type(exc).__name__)
+        return "error"
+
+
+@router.get("/status")
+def system_status() -> dict[str, dict[str, str]]:
+    """Visão completa para o painel, incluindo o worker. Exige login."""
+    return {"checks": {**readiness(), "worker": _check_worker()}}

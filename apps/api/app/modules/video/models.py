@@ -1,0 +1,94 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.database import Base
+from app.modules.products.models import Product
+
+
+class Video(Base):
+    __tablename__ = "videos"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id"), index=True)
+    # Conteúdo que deu origem às cenas. Mudar o conteúdo depois não muda o vídeo.
+    content_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contents.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    # Formato em schemas.VideoSpec.
+    spec: Mapped[dict] = mapped_column(JSONB)
+    revision: Mapped[int]
+    claims_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    search_text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    product: Mapped[Product] = relationship(lazy="raise", viewonly=True)
+
+
+class VideoJob(Base):
+    """Uma tentativa de gerar a prévia ou o MP4. O registro permanece, também das falhas."""
+
+    __tablename__ = "video_jobs"
+    __table_args__ = (
+        CheckConstraint("kind IN ('preview', 'export')", name="kind_known"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'canceled')",
+            name="status_known",
+        ),
+        CheckConstraint(
+            "status <> 'failed' OR error_message IS NOT NULL", name="failure_explained"
+        ),
+        Index("ix_video_jobs_video_id_created_at", "video_id", "created_at"),
+        Index(
+            "uq_video_jobs_active",
+            "video_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    video_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("videos.id"))
+    kind: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10))
+    progress: Mapped[int]
+    # Cópia do que foi pedido: editar o vídeo depois não altera esta tarefa.
+    revision: Mapped[int]
+    spec: Mapped[dict] = mapped_column(JSONB)
+    # Mídias usadas, com licença e crédito no momento do pedido.
+    media: Mapped[list] = mapped_column(JSONB)
+    error_message: Mapped[str | None] = mapped_column(String(500))
+    error_detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Último sinal de vida: envio à fila ou avanço do worker.
+    heartbeat_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    size_bytes: Mapped[int | None]
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    duration_ms: Mapped[int | None]
+    has_sound: Mapped[bool | None]
+    file_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    video: Mapped[Video] = relationship(lazy="raise", viewonly=True)

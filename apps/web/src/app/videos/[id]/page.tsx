@@ -1,0 +1,56 @@
+import Link from "next/link";
+
+import { apiGet } from "@/lib/api-server";
+import { requireAdmin } from "@/modules/auth/session";
+import type { Page } from "@/modules/products/types";
+import { ActionButton } from "@/modules/shell/action-button";
+import { AppShell } from "@/modules/shell/app-shell";
+import type { Video, VideoJob, VideoTemplate } from "@/modules/videos/types";
+import { VideoEditor } from "@/modules/videos/video-editor";
+
+export default async function VideoPage({ params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdmin();
+  const id = encodeURIComponent((await params).id);
+  const [video, templates, jobs] = await Promise.all([
+    apiGet<Video>(`/videos/${id}`),
+    apiGet<VideoTemplate[]>("/video-templates"),
+    apiGet<Page<VideoJob>>(`/video-jobs?video_id=${id}&page_size=10`),
+  ]);
+
+  return (
+    <AppShell
+      admin={admin}
+      current="/videos"
+      title={video.title}
+      action={
+        video.deleted_at ? (
+          <ActionButton method="POST" path={`/videos/${id}/restore`} label="Restaurar vídeo" />
+        ) : (
+          <ActionButton
+            method="DELETE"
+            path={`/videos/${id}`}
+            label="Excluir vídeo"
+            confirm="Excluir este vídeo? Você poderá restaurá-lo depois."
+            redirectTo="/videos"
+          />
+        )
+      }
+    >
+      <p>
+        Produto: <Link href={`/produtos/${video.product.id}`}>{video.product.name}</Link>. Versão{" "}
+        {video.revision}.
+        {video.content_id && (
+          <>
+            {" "}
+            <Link href={`/conteudos/${video.content_id}`}>Ver conteúdo de origem</Link>
+          </>
+        )}
+      </p>
+      {video.deleted_at ? (
+        <p className="notice">Vídeo excluído. Restaure para editar ou gerar.</p>
+      ) : (
+        <VideoEditor key={video.id} video={video} templates={templates} jobs={jobs.items} />
+      )}
+    </AppShell>
+  );
+}

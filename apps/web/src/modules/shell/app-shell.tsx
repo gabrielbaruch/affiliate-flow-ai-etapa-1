@@ -1,0 +1,50 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { LogoutButton } from "@/modules/auth/logout-button";
+import type { Admin } from "@/modules/auth/session";
+
+const SECTIONS = [
+  ["/produtos", "Produtos"],
+  ["/conteudos", "Conteúdos"],
+  ["/videos", "Vídeos"],
+  ["/midia", "Mídia"],
+  ["/links", "Links"],
+  ["/categorias", "Categorias"],
+  ["/historico", "Histórico"],
+  ["/dashboard", "Serviços"],
+] as const;
+
+type Props = {
+  admin: Admin;
+  current: (typeof SECTIONS)[number][0];
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+};
+
+export function AppShell({ admin, current, title, action, children }: Props) {
+  return (
+    <>
+      <header className="topbar">
+        <span className="brand">Affiliate Flow AI</span>
+        <nav aria-label="Principal">
+          {SECTIONS.map(([href, label]) => (
+            <Link key={href} href={href} aria-current={href === current ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <span className="account">{admin.email}</span>
+        <LogoutButton />
+      </header>
+      <main className="page">
+        <div className="page-title">
+          <h1>{title}</h1>
+          {action}
+        </div>
+        {children}
+      </main>
+    </>
+  );
+}

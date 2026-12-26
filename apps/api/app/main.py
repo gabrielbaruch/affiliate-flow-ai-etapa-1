@@ -1,0 +1,53 @@
+import logging
+
+from fastapi import APIRouter, FastAPI
+
+from app.core import models  # noqa: F401  (registra todos os modelos)
+from app.core.config import get_settings
+from app.core.http import install_http_protections
+from app.modules.affiliate_links.router import router as affiliate_links_router
+from app.modules.auth.router import router as auth_router
+from app.modules.categories.router import router as categories_router
+from app.modules.content.router import router as content_router
+from app.modules.health.router import router as health_router
+from app.modules.history.router import router as history_router
+from app.modules.media.router import router as media_router
+from app.modules.products.router import router as products_router
+from app.modules.system.router import router as system_router
+from app.modules.video.router import router as video_router
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    logging.basicConfig(
+        level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+    )
+    docs_enabled = settings.app_env != "production"
+    app = FastAPI(
+        title="AFFILIATE FLOW AI",
+        version="0.1.0",
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+    )
+    install_http_protections(app, settings)
+
+    api = APIRouter(prefix="/api/v1")
+    for module_router in (
+        health_router,
+        auth_router,
+        system_router,
+        categories_router,
+        products_router,
+        affiliate_links_router,
+        media_router,
+        content_router,
+        video_router,
+        history_router,
+    ):
+        api.include_router(module_router)
+    app.include_router(api)
+    return app
+
+
+app = create_app()

@@ -1,0 +1,47 @@
+import type { Media } from "@/modules/media/types";
+
+export type Platform = "shopee" | "mercado_livre";
+
+export const PLATFORM_LABELS: Record<Platform, string> = {
+  shopee: "Shopee",
+  mercado_livre: "Mercado Livre",
+};
+
+export type Page<T> = { items: T[]; total: number; page: number; page_size: number };
+
+export type AffiliateLink = {
+  id: string;
+  product_id: string;
+  url: string;
+  label: string | null;
+  official_confirmed_at: string;
+  created_at: string;
+};
+
+export type ScoreFactor = {
+  key: string;
+  label: string;
+  points: string | null;
+  max_points: string;
+  reason: string;
+  rule: string;
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  platform: Platform;
+  product_url: string;
+  external_id: string;
+  category: { id: string; name: string } | null;
+  price: string;
+  commission_percent: string | null;
+  values_checked_at: string;
+  features: string[];
+  notes: string | null;
+  created_at: string;
+  deleted_at: string | null;
+  links: AffiliateLink[];
+  media: Media[];
+  score: { value: string | null; missing: string[]; factors: ScoreFactor[] };
+};

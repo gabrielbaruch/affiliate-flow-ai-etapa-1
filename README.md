@@ -1,1 +1,77 @@
-# affiliate-flow-ai-etapa-1
+# AFFILIATE FLOW AI
+
+Etapa 4: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, e produção de vídeos verticais com FFmpeg. Roda localmente, sem API paga: não acessa sites externos, não faz scraping e não gera links.
+
+**Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
+
+## Início rápido (PowerShell)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+```
+
+```powershell
+docker compose up -d --build --wait
+```
+
+```powershell
+docker compose exec api python -m app.cli create-admin
+```
+
+Abra <http://localhost:3000>. A documentação interativa da API fica em <http://localhost:8000/docs>.
+
+## Estrutura
+
+```
+apps/
+  api/                 FastAPI + Celery (mesma imagem, processos separados)
+    app/core/          configuração, banco, Redis, proteções HTTP
+    app/modules/       um diretório por módulo: auth, products, affiliate_links,
+                       content, media, video, categories, history,
+                       platforms, health, system
+    app/worker/        Celery e tarefas
+    alembic/           migrações
+    tests/
+  web/                 Next.js
+    src/app/           rotas
+    src/modules/       um diretório por módulo
+infra/postgres/init/   criação dos papéis do banco
+scripts/               setup.ps1 e smoke-test.ps1
+docs/                  instalação e arquitetura
+docker-compose.yml       desenvolvimento
+docker-compose.test.yml  testes, em pilha separada
+```
+
+- [docs/produtos-e-links.md](docs/produtos-e-links.md): regras de cadastro, formatos de URL e pontuação
+- [docs/conteudo-e-midia.md](docs/conteudo-e-midia.md): geração de textos, versões, mídia e como trocar o provedor
+- [docs/videos.md](docs/videos.md): montagem, áudio, trilhas, exportação e falhas
+- [docs/arquitetura.md](docs/arquitetura.md): segurança e como criar um módulo novo
+
+## Testes
+
+Rodam em containers, rede e banco próprios; não tocam nos dados de desenvolvimento.
+
+```powershell
+docker compose -f docker-compose.test.yml run --rm --build api-tests
+```
+
+```powershell
+docker compose -f docker-compose.test.yml down
+```
+
+Com a pilha de desenvolvimento no ar, confira os serviços:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
+```
+
+Frontend (exige Node.js 22 ou mais novo, em `apps/web`): `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+## Health checks
+
+| Endereço | Verifica | Login |
+|---|---|---|
+| `GET :8000/api/v1/health/live` | processo da API | não |
+| `GET :8000/api/v1/health/ready` | banco, migrações e Redis (503 se algo falhar) | não |
+| `GET :8000/api/v1/system/status` | os anteriores e o worker | sim |
+| `GET :3000/healthz` | processo do frontend | não |

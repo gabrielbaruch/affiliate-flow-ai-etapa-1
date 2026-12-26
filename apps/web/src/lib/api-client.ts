@@ -1,0 +1,73 @@
+type ApiError = { loc: (string | number)[]; msg: string };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string };
+
+const FIELD_LABELS: Record<string, string> = {
+  name: "Nome",
+  platform: "Plataforma",
+  product_url: "URL do produto",
+  category_id: "Categoria",
+  price: "Preço",
+  commission_percent: "Comissão",
+  notes: "Observações",
+  url: "Link de afiliado",
+  label: "Identificação",
+  official_confirmed: "Confirmação",
+  file: "Arquivo",
+  features: "Características",
+  title: "Título",
+  origin: "Origem",
+  source_url: "Endereço da fonte",
+  license: "Licença",
+  license_note: "Detalhes da licença",
+  attribution: "Crédito ao autor",
+  license_expires_on: "Validade da licença",
+  rights_confirmed: "Direito de uso",
+  hook: "Gancho",
+  script: "Roteiro",
+  cta: "CTA",
+  caption: "Legenda",
+  hashtags: "Hashtags",
+  model: "Modelo",
+  template: "Modelo",
+  scenes: "Cenas",
+  narration_id: "Narração",
+  soundtrack_id: "Trilha",
+  content_id: "Conteúdo",
+};
+
+function describe(detail: string | ApiError[] | undefined): string {
+  if (typeof detail === "string") return detail;
+  if (!detail?.length) return "Não foi possível concluir. Tente novamente.";
+  return detail
+    .map(({ loc, msg }) => {
+      const label = loc.map((part) => FIELD_LABELS[String(part)]).find(Boolean);
+      return label ? `${label}: ${msg}` : msg;
+    })
+    .join(" ");
+}
+
+export async function apiSend<T = unknown>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: object | FormData,
+): Promise<ApiResult<T>> {
+  try {
+    const isForm = body instanceof FormData;
+    const response = await fetch(`/api/v1${path}`, {
+      method,
+      headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
+      body: isForm ? body : body && JSON.stringify(body),
+    });
+    if (response.status === 401) {
+      // Recarga completa de propósito: descarta tudo o que estava em memória na sessão anterior.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/login");
+      return { ok: false, message: "Sua sessão terminou. Entre novamente." };
+    }
+    const data = response.status === 204 ? null : await response.json().catch(() => null);
+    if (response.ok) return { ok: true, data: data as T };
+    return { ok: false, message: describe(data?.detail) };
+  } catch {
+    return { ok: false, message: "Sem conexão com o servidor. Tente novamente." };
+  }
+}

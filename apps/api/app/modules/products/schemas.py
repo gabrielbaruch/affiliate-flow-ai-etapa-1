@@ -1,0 +1,87 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated, Self
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.core.types import CleanText, Name
+from app.modules.affiliate_links.schemas import AffiliateLinkOut
+from app.modules.categories.schemas import CategoryOut
+from app.modules.media.schemas import MediaOut
+from app.modules.platforms.rules import Platform
+from app.modules.products.scoring import Score
+
+Price = Annotated[Decimal, Field(gt=0, le=Decimal("9999999.99"), decimal_places=2)]
+Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2)]
+Feature = Annotated[
+    CleanText, StringConstraints(min_length=2, max_length=200, pattern=r"^[^\n\t]+$")
+]
+Features = Annotated[list[Feature], Field(max_length=20)]
+Notes = Annotated[CleanText, StringConstraints(max_length=2000)]
+
+
+class ProductSort(StrEnum):
+    RECENT = "recent"
+    NAME = "name"
+    PRICE_ASC = "price_asc"
+    PRICE_DESC = "price_desc"
+    COMMISSION = "commission"
+    SCORE = "score"
+
+
+class ProductCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    platform: Platform
+    product_url: CleanText
+    category_id: uuid.UUID | None = None
+    price: Price
+    commission_percent: Percent | None = None
+    features: Features = []
+    notes: Notes | None = None
+
+
+class ProductUpdate(BaseModel):
+    """Altera só os campos enviados. A plataforma não muda depois do cadastro."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | None = None
+    product_url: CleanText | None = None
+    category_id: uuid.UUID | None = None
+    price: Price | None = None
+    commission_percent: Percent | None = None
+    features: Features | None = None
+    notes: Notes | None = None
+
+    @model_validator(mode="after")
+    def _required_fields_stay_filled(self) -> Self:
+        for field in ("name", "product_url", "price", "features"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(
+                    "Nome, URL do produto, preço e características não aceitam valor nulo."
+                )
+        return self
+
+
+class ProductOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    platform: Platform
+    product_url: str
+    external_id: str
+    category: CategoryOut | None
+    price: Decimal
+    commission_percent: Decimal | None
+    values_checked_at: datetime
+    features: list[str]
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+    deleted_at: datetime | None
+    links: list[AffiliateLinkOut]
+    media: list[MediaOut]
+    score: Score
