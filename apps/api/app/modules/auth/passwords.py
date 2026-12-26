@@ -1,3 +1,4 @@
+import threading
 from functools import lru_cache
 
 from argon2 import PasswordHasher
@@ -6,6 +7,8 @@ from argon2.exceptions import InvalidHashError, VerificationError
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
 
+# Cada verificação ocupa 64 MB. Sem limite, muitos logins juntos esgotariam a memória da VPS.
+_slots = threading.BoundedSemaphore(4)
 _hasher = PasswordHasher()  # Argon2id com os parâmetros da RFC 9106 (perfil de baixa memória).
 
 
@@ -20,7 +23,8 @@ def hash_password(password: str) -> str:
         )
     if len(set(password)) < 5:
         raise WeakPasswordError("A senha repete poucos caracteres; escolha outra.")
-    return _hasher.hash(password)
+    with _slots:
+        return _hasher.hash(password)
 
 
 @lru_cache
@@ -31,7 +35,9 @@ def _dummy_hash() -> str:
 def verify_password(password_hash: str | None, password: str) -> bool:
     """Sempre executa o Argon2, mesmo sem usuário, para não revelar se o e-mail existe."""
     try:
-        matches = _hasher.verify(password_hash or _dummy_hash(), password)
+        expected = password_hash or _dummy_hash()
+        with _slots:
+            matches = _hasher.verify(expected, password)
     except (VerificationError, InvalidHashError):
         return False
     return matches and password_hash is not None

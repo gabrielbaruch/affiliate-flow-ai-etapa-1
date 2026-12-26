@@ -2,13 +2,16 @@
 
 import logging
 import re
+from collections.abc import Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, FieldError, NotFoundError, ProviderError
@@ -25,6 +28,7 @@ MAX_PROOF_BODY_BYTES = 6 * 1024 * 1024
 CSV_PATHS = {"/api/v1/analytics/imports", "/api/v1/analytics/imports/preview"}
 # 1 MB de arquivo e folga para os campos do formulário.
 MAX_CSV_BODY_BYTES = MAX_BODY_BYTES + 64 * 1024
+TOO_LARGE = "Envio grande demais."
 MESSAGES = {
     "missing": "Campo obrigatório.",
     "string_too_short": "Texto curto demais.",
@@ -54,16 +58,56 @@ SECURITY_HEADERS = {
 }
 
 
-def _body_limit(request: Request) -> int:
-    # Exige ao menos um cookie, para que um visitante sem login não ocupe disco com envios.
-    if request.cookies:
-        if request.url.path == UPLOAD_PATH:
-            return MAX_UPLOAD_BYTES
-        if PROOF_PATH.fullmatch(request.url.path):
-            return MAX_PROOF_BODY_BYTES
-        if request.url.path in CSV_PATHS:
-            return MAX_CSV_BODY_BYTES
+def _path_limit(path: str) -> int:
+    if path == UPLOAD_PATH:
+        return MAX_UPLOAD_BYTES
+    if PROOF_PATH.fullmatch(path):
+        return MAX_PROOF_BODY_BYTES
+    if path in CSV_PATHS:
+        return MAX_CSV_BODY_BYTES
     return MAX_BODY_BYTES
+
+
+class BodyLimitMiddleware:
+    """Conta os bytes recebidos. O Content-Length sozinho não basta: em envios `chunked`
+    ele não existe, e o corpo é lido antes de a rota conferir o login."""
+
+    def __init__(self, app: ASGIApp, is_authenticated: Callable[[Request], bool]) -> None:
+        self.app = app
+        self.is_authenticated = is_authenticated
+
+    async def _limit(self, request: Request) -> int:
+        limit = _path_limit(request.url.path)
+        # Só quem está com sessão válida pode ocupar disco com arquivos maiores.
+        if limit > MAX_BODY_BYTES:
+            try:
+                allowed = await run_in_threadpool(self.is_authenticated, request)
+            except (OperationalError, RedisError):
+                allowed = False  # A própria rota responde 503.
+            if not allowed:
+                return MAX_BODY_BYTES
+        return limit
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] in SAFE_METHODS:
+            return await self.app(scope, receive, send)
+        request = Request(scope)
+        limit = await self._limit(request)
+        declared = request.headers.get("content-length", "0")
+        if not declared.isdecimal() or int(declared) > limit:
+            response = JSONResponse({"detail": TOO_LARGE}, status_code=413)
+            return await response(scope, receive, send)
+        received = 0
+
+        async def counted() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(413, TOO_LARGE)
+            return message
+
+        await self.app(scope, counted, send)
 
 
 def _translate(error: dict) -> str:
@@ -73,8 +117,11 @@ def _translate(error: dict) -> str:
     return error["msg"].removeprefix("Value error, ")
 
 
-def install_http_protections(app: FastAPI, settings: Settings) -> None:
+def install_http_protections(
+    app: FastAPI, settings: Settings, is_authenticated: Callable[[Request], bool]
+) -> None:
     allowed_origins = set(settings.origin_list)
+    app.add_middleware(BodyLimitMiddleware, is_authenticated=is_authenticated)
 
     @app.middleware("http")
     async def origin_check_and_headers(request: Request, call_next):
@@ -84,8 +131,6 @@ def install_http_protections(app: FastAPI, settings: Settings) -> None:
             and request.headers.get("origin") not in allowed_origins
         ):
             response = JSONResponse({"detail": "Origem não permitida."}, status_code=403)
-        elif int(request.headers.get("content-length") or 0) > _body_limit(request):
-            response = JSONResponse({"detail": "Envio grande demais."}, status_code=413)
         else:
             response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():

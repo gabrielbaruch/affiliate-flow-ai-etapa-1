@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 
 from redis import Redis
 
@@ -10,9 +11,20 @@ class TooManyAttemptsError(Exception):
         self.retry_after = retry_after
 
 
+def _network(ip: str) -> str:
+    """Em IPv6, um único cliente costuma controlar um bloco /64 inteiro."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 6 and address.ipv4_mapped is None:
+        return str(ipaddress.ip_network((address, 64), strict=False))
+    return ip
+
+
 def _keys(email: str, ip: str) -> tuple[str, str]:
     email_digest = hashlib.sha256(email.encode()).hexdigest()
-    return f"login:email:{email_digest}", f"login:ip:{ip}"
+    return f"login:email:{email_digest}", f"login:ip:{_network(ip)}"
 
 
 def register_attempt(redis: Redis, settings: Settings, email: str, ip: str) -> None:

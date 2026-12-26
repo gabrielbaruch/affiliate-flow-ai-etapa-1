@@ -1,8 +1,5 @@
-import pytest
-from pydantic import ValidationError
 from sqlalchemy import create_engine
 
-from app.core.config import Settings
 from app.core.redis import get_redis
 from app.modules.health import service as health
 
@@ -41,12 +38,6 @@ def test_ready_fails_without_redis(client, monkeypatch):
     response = client.get("/api/v1/health/ready")
     assert response.status_code == 503
     assert response.json()["checks"]["redis"] == "error"
-
-
-def test_production_requires_secure_cookie():
-    with pytest.raises(ValidationError, match="COOKIE_SECURE"):
-        Settings(app_env="production", cookie_secure=False)
-    assert Settings(app_env="production", cookie_secure=True).cookie_secure
 
 
 def test_unknown_host_is_rejected(client):

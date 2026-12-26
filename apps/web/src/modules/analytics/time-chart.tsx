@@ -2,19 +2,11 @@
 
 import { type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 
+import { axisTop } from "./axis";
 import { formatMetric, formatPeriod } from "./format";
 import { type Bucket, type Metric, METRIC_LABELS } from "./types";
 
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-
-/** Topo do eixo em número redondo, com uma marca no meio. */
-function axisTop(max: number, whole: boolean): number {
-  if (max <= 0) return 2;
-  const half = max / 2;
-  const scale = 10 ** Math.floor(Math.log10(half));
-  const step = ([1, 1.5, 2, 2.5, 3, 4, 5, 10].find((size) => size * scale >= half) ?? 10) * scale;
-  return 2 * (whole ? Math.max(Math.ceil(step), 1) : step);
-}
 
 /** Uma medida ao longo do tempo. Intervalo sem registro fica vazio; zero informado tem um traço. */
 export function TimeChart({ metric, series }: { metric: Metric; series: Bucket[] }) {

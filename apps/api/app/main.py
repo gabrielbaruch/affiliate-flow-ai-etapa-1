@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.http import install_http_protections
 from app.modules.affiliate_links.router import router as affiliate_links_router
 from app.modules.analytics.router import router as analytics_router
+from app.modules.auth.dependencies import has_valid_session
 from app.modules.auth.router import router as auth_router
 from app.modules.categories.router import router as categories_router
 from app.modules.content.router import router as content_router
@@ -34,7 +35,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
-    install_http_protections(app, settings)
+    install_http_protections(app, settings, has_valid_session)
 
     api = APIRouter(prefix="/api/v1")
     for module_router in (

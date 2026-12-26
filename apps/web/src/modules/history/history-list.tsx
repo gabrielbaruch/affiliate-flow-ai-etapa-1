@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 
 import { formatDate, formatDateTime, formatNumber, formatPrice } from "@/lib/format";
 import { SOURCE_LABELS } from "@/modules/analytics/types";

@@ -18,8 +18,16 @@ O navegador usa só a origem do Next.js, que repassa `/api`. Por isso não há C
 - **CSRF.** Todo método que altera estado exige `Origin` conhecida, o que vale também para chamadas por `curl`.
 - **Força bruta.** 5 tentativas por e-mail e 20 por IP a cada 15 minutos, contadas no Redis antes de verificar a senha. Sem Redis, o login é recusado (503).
 - **Respostas** iguais para senha errada e e-mail inexistente; erros de validação não devolvem o que foi digitado.
+- **IP do visitante.** Em produção a API aceita `X-Forwarded-For` só da rede que divide com o Nginx, e o Nginx substitui o valor recebido. Em desenvolvimento a API vê o IP do container `web`, então o limite por IP é compartilhado.
 
-Limitação conhecida: atrás do Next.js, a API enxerga o IP do container `web`, então o limite por IP é compartilhado. Isso precisa ser revisto antes de publicar o sistema.
+## Produção
+
+- `docker-compose.prod.yml` usa a mesma imagem da API e uma imagem compilada do frontend. O Nginx recebe tudo e envia `/api` direto à API.
+- Cinco redes: só `public` tem saída para a internet, e só o Nginx (e o certbot, quando roda) está nela.
+- Containers com disco somente leitura, sem privilégios do Linux e com limite de memória e processos.
+- `app/core/http.py` conta os bytes de cada envio e só aceita arquivos grandes com sessão válida.
+- `apps/web/src/proxy.ts` cria a política de conteúdo, com um nonce por página. Por isso todas as telas são montadas a cada acesso.
+- Use `@/modules/shell/link` no lugar de `next/link`: ele evita pré-carregar telas à toa.
 
 ## Isolamento de dados
 

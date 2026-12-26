@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 
 import { EntryForm } from "@/modules/analytics/entry-form";
 import { daysAgo } from "@/modules/analytics/format";

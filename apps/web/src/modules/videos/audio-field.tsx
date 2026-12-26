@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 import { useId, useState } from "react";
 
 import { formatSeconds } from "@/lib/format";

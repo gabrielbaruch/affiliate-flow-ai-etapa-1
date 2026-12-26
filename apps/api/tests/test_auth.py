@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.core.redis import get_redis
 from app.main import app
 from app.modules.auth import service
-from app.modules.auth.dependencies import SESSION_COOKIE
+from app.modules.auth.dependencies import session_cookie
 from app.modules.auth.models import AdminSession, AdminUser
 from app.modules.auth.passwords import WeakPasswordError
 from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD
@@ -28,11 +28,14 @@ def test_login_me_logout(client, admin, login):
     assert response.json() == {"id": str(admin.id), "email": ADMIN_EMAIL}
     assert client.get(ME).json()["email"] == ADMIN_EMAIL
 
-    token = client.cookies[SESSION_COOKIE]
+    token = client.cookies[session_cookie(get_settings())]
     assert client.post(LOGOUT).status_code == 204
     assert client.get(ME).status_code == 401
     # O token antigo não volta a valer mesmo se tiver sido copiado.
-    assert client.get(ME, headers={"Cookie": f"{SESSION_COOKIE}={token}"}).status_code == 401
+    assert (
+        client.get(ME, headers={"Cookie": f"{session_cookie(get_settings())}={token}"}).status_code
+        == 401
+    )
 
 
 def test_cookie_flags(client, admin, login, monkeypatch):
@@ -42,7 +45,10 @@ def test_cookie_flags(client, admin, login, monkeypatch):
     assert "secure" not in cookie
 
     monkeypatch.setattr(get_settings(), "cookie_secure", True)
-    assert "; secure" in login(client).headers["set-cookie"].lower()
+    secure = login(client).headers["set-cookie"]
+    # O navegador só aceita __Host- com Secure, Path=/ e sem Domain.
+    assert secure.startswith("__Host-affiliate_session=")
+    assert "; Secure" in secure and "Path=/" in secure and "domain" not in secure.lower()
 
 
 def test_email_is_case_insensitive(client, admin, login):
@@ -59,7 +65,7 @@ def test_wrong_password_and_unknown_email_are_indistinguishable(client, admin, l
 
 def test_secrets_are_not_stored_in_plain_text(client, admin, login, db):
     login(client)
-    token = client.cookies[SESSION_COOKIE]
+    token = client.cookies[session_cookie(get_settings())]
     stored = db.scalar(select(AdminSession.token_hash))
     assert stored != token and len(stored) == 64
     assert admin.password_hash.startswith("$argon2id$")

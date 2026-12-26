@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 
 import { formatDateTime } from "@/lib/format";
 import type { Page } from "@/modules/products/types";

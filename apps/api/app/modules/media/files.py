@@ -13,7 +13,7 @@ from app.core import ffmpeg
 from app.core.errors import FieldError
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-MAX_PIXELS = 25_000_000
+MAX_PIXELS = ffmpeg.MAX_PIXELS
 THUMBNAIL_SIZE = (320, 320)
 FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 MAX_AV_BYTES = 50 * 1024 * 1024

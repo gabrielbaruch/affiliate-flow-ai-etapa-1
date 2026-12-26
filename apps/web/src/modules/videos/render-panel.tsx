@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 import { useState } from "react";
 
 import { apiSend } from "@/lib/api-client";

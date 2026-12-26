@@ -1,8 +1,10 @@
 # AFFILIATE FLOW AI
 
-Etapa 6: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, produção de vídeos verticais com FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: não acessa sites externos, não faz scraping, não gera links e não publica nas redes.
+Etapa 7: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de conteúdo com roteiros por modelos locais e versões, biblioteca de mídia com origem e licença, produção de vídeos verticais com FFmpeg, rascunhos para TikTok e Instagram com aprovação e exportação, página pública de ofertas, e resultados com registro manual, gráficos e CSV. Roda localmente, sem API paga: não acessa sites externos, não faz scraping, não gera links e não publica nas redes. Os arquivos para instalar em uma VPS estão prontos e testados localmente, mas nada foi implantado.
 
-**Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
+- **Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
+- **Instalação em VPS Linux: [docs/producao.md](docs/producao.md)**
+- **Auditoria, riscos e custos: [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md)**
 
 ## Início rápido (PowerShell)
 
@@ -36,10 +38,13 @@ apps/
     src/app/           rotas
     src/modules/       um diretório por módulo
 infra/postgres/init/   criação dos papéis do banco
+infra/nginx/           configuração do Nginx de produção
 scripts/               setup.ps1 e smoke-test.ps1
-docs/                  instalação e arquitetura
+scripts/vps/           instalação, certificado, backup, restauração e atualização
+docs/                  instalação, auditoria e arquitetura
 docker-compose.yml       desenvolvimento
 docker-compose.test.yml  testes, em pilha separada
+docker-compose.prod.yml  produção
 ```
 
 - [docs/produtos-e-links.md](docs/produtos-e-links.md): regras de cadastro, formatos de URL e pontuação
@@ -67,7 +72,7 @@ Com a pilha de desenvolvimento no ar, confira os serviços:
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 ```
 
-Frontend (exige Node.js 22 ou mais novo, em `apps/web`): `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`.
+Frontend (exige Node.js 24, em `apps/web`): `npm ci`, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
 
 ## Health checks
 

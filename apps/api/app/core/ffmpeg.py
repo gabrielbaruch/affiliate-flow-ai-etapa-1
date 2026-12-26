@@ -34,8 +34,13 @@ def executable() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+# Mesmo teto de files.py, aplicado antes de o decodificador reservar memória.
+MAX_PIXELS = 25_000_000
+
+
 def source_args(path: Path, content_type: str) -> list[str]:
-    return ["-protocol_whitelist", "file", "-f", DEMUXERS[content_type], "-i", str(path)]
+    limits = ["-max_pixels", str(MAX_PIXELS)]
+    return ["-protocol_whitelist", "file", *limits, "-f", DEMUXERS[content_type], "-i", str(path)]
 
 
 def run(

@@ -108,6 +108,28 @@ Seus dados ficam em volumes do Docker, fora da pasta do projeto.
 
 O arquivo `backup.dump` não inclui os vídeos gerados, que ficam em outro volume e podem ser gerados de novo. Baixe pelo painel os que quiser guardar.
 
+## Restaurar a cópia do banco
+
+**Substitui os dados atuais pelos do arquivo.** Com o sistema no ar, na pasta do projeto:
+
+```powershell
+docker compose stop web api worker
+```
+
+```powershell
+docker compose cp .\backup.dump postgres:/tmp/backup.dump
+```
+
+```powershell
+docker compose exec postgres pg_restore -U postgres -d affiliate_flow --clean --if-exists --single-transaction --exit-on-error /tmp/backup.dump
+```
+
+```powershell
+docker compose up -d --wait
+```
+
+Se algo falhar no terceiro comando, o banco continua como estava.
+
 ## Problemas comuns
 
 **"rode scripts/setup.ps1 para criar o .env"**: falta o arquivo `.env`; volte ao passo 2.

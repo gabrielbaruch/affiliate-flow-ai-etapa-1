@@ -1,0 +1,242 @@
+# Produção em uma VPS. Só o Nginx abre portas. Leia docs/producao.md antes de usar.
+# Use sempre pelos scripts de scripts/vps; o atalho é scripts/vps/compose.sh.
+name: affiliate-flow-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+# Raiz somente leitura e nenhum privilégio do Linux; cada serviço libera só o que precisa.
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+  restart: unless-stopped
+  logging: *logging
+
+x-api-image: &api-image
+  image: affiliate-flow-api:prod
+  build: { context: ./apps/api, target: runtime }
+
+x-api-env: &api-env
+  APP_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DB_HOST: postgres
+  DB_NAME: affiliate_flow
+  DB_USER: affiliate_app
+  DB_PASSWORD: ${DB_APP_PASSWORD:?rode scripts/vps/gerar-env.sh}
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?rode scripts/vps/gerar-env.sh}
+  ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN em .env.production}
+  ALLOWED_HOSTS: ${DOMAIN},api,127.0.0.1
+  COOKIE_SECURE: "true"
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}
+  SESSION_ABSOLUTE_HOURS: ${SESSION_ABSOLUTE_HOURS:-12}
+  LOGIN_MAX_ATTEMPTS_PER_EMAIL: ${LOGIN_MAX_ATTEMPTS_PER_EMAIL:-5}
+  LOGIN_MAX_ATTEMPTS_PER_IP: ${LOGIN_MAX_ATTEMPTS_PER_IP:-20}
+  LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-900}
+
+services:
+  nginx:
+    <<: *hardening
+    image: nginx:1.30.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/site.conf.template:/etc/nginx/templates/site.conf.template:ro
+      - ./infra/nginx/proxy.inc:/etc/nginx/proxy.inc:ro
+      - tls:/etc/nginx/tls:ro
+      - acme:/var/www/acme:ro
+    tmpfs: ["/etc/nginx/conf.d", "/var/cache/nginx:size=128m", "/run", "/tmp"]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    ports:
+      - "${HTTP_BIND:-0.0.0.0:80}:80"
+      - "${HTTPS_BIND:-0.0.0.0:443}:443"
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/nginx-ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    mem_limit: 256m
+    networks: [public, edge_web, edge_api]
+
+  web:
+    <<: *hardening
+    image: affiliate-flow-web:prod
+    build: { context: ./apps/web, target: production }
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 512m
+    networks: [edge_web, app]
+
+  api:
+    <<: [*hardening, *api-image]
+    # Só o Nginx está na rede edge_api, e só dela o cabeçalho X-Forwarded-For é aceito.
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=${API_WORKERS:-2}
+      - --proxy-headers
+      - --forwarded-allow-ips=${EDGE_SUBNET:-172.31.250.0/28}
+      - --no-server-header
+      - --no-access-log
+      - --timeout-graceful-shutdown=20
+    environment: *api-env
+    # Arquivos enviados passam por /tmp antes de irem para o banco.
+    tmpfs: ["/tmp:size=512m"]
+    volumes:
+      - video_files:/srv/videos
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=8)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    stop_grace_period: 30s
+    mem_limit: 1536m
+    networks: [edge_api, app, data]
+
+  # --beat embute o agendador; mantenha um único worker.
+  worker:
+    <<: [*hardening, *api-image]
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=1", "--beat", "--schedule=/tmp/celerybeat-schedule", "--hostname=worker@%h"]
+    environment: *api-env
+    # Os temporários da renderização ficam em disco, porque são grandes.
+    volumes:
+      - video_files:/srv/videos
+      - worker_tmp:/tmp
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d worker@$$HOSTNAME -t 5"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+    stop_grace_period: 60s
+    mem_limit: 2g
+    cpus: ${WORKER_CPUS:-1.5}
+    networks: [data]
+
+  # Aplica as migrações e termina. É o único serviço com a senha do dono do schema.
+  migrate:
+    <<: [*hardening, *api-image]
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *api-env
+      DB_USER: affiliate_owner
+      DB_PASSWORD: ${DB_OWNER_PASSWORD:?rode scripts/vps/gerar-env.sh}
+    tmpfs: ["/tmp"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+
+  postgres:
+    <<: *hardening
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_DB: affiliate_flow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode scripts/vps/gerar-env.sh}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    tmpfs: ["/run/postgresql", "/tmp"]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "affiliate_flow"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    stop_grace_period: 60s
+    mem_limit: 1g
+    networks: [data]
+
+  redis:
+    <<: *hardening
+    image: redis:8.12.2-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redis_data:/data
+    tmpfs: ["/tmp"]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    mem_limit: 256m
+    networks: [data]
+
+  # Roda só quando chamado por scripts/vps/certificado.sh.
+  certbot:
+    profiles: [certbot]
+    image: certbot/certbot:v5.12.1
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/acme
+      - tls:/tls
+    networks: [public]
+
+networks:
+  public:
+  # As redes internas não têm saída para a internet.
+  edge_web: { internal: true }
+  edge_api:
+    internal: true
+    ipam:
+      config: [{ subnet: "${EDGE_SUBNET:-172.31.250.0/28}" }]
+  app: { internal: true }
+  data: { internal: true }
+
+volumes:
+  postgres_data:
+  redis_data:
+  video_files:
+  worker_tmp:
+  tls:
+  acme:
+  letsencrypt:

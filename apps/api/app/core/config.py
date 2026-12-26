@@ -11,6 +11,7 @@ from sqlalchemy import URL
 REDIS_DB_APP = 0
 REDIS_DB_BROKER = 1
 REDIS_DB_RESULTS = 2
+MIN_SECRET_LENGTH = 24
 
 
 def _split_csv(value: str) -> list[str]:
@@ -49,8 +50,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _enforce_production_safety(self) -> "Settings":
-        if self.app_env == "production" and not self.cookie_secure:
-            raise ValueError("COOKIE_SECURE precisa ser true quando APP_ENV=production")
+        if self.app_env == "production":
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE precisa ser true quando APP_ENV=production")
+            if not self.origin_list or any(
+                not origin.startswith("https://") for origin in self.origin_list
+            ):
+                raise ValueError("ALLOWED_ORIGINS precisa usar https:// em producao")
+            for name in ("db_password", "redis_password"):
+                if len(getattr(self, name).get_secret_value()) < MIN_SECRET_LENGTH:
+                    raise ValueError(f"{name.upper()} precisa de {MIN_SECRET_LENGTH} caracteres")
         if "*" in self.allowed_hosts or "*" in self.allowed_origins:
             raise ValueError("ALLOWED_HOSTS e ALLOWED_ORIGINS nao aceitam curinga")
         return self

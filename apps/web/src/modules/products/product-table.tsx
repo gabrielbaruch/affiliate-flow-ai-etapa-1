@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 
 import { formatNumber, formatPrice } from "@/lib/format";
 

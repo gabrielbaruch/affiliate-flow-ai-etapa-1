@@ -12,3 +12,7 @@ node_modules/
 next-env.d.ts
 .DS_Store
 Thumbs.db
+!.env.production.example
+.vps.lock
+*.tar.gpg
+*.dump

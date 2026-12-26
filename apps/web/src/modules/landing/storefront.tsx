@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 
 import { formatDateOnly, formatPrice } from "@/lib/format";
 

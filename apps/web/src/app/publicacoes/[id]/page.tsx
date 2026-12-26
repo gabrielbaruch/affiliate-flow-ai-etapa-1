@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/modules/shell/link";
 
 import { apiGet } from "@/lib/api-server";
 import { requireAdmin } from "@/modules/auth/session";

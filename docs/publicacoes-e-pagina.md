@@ -63,4 +63,4 @@ Em **Página pública**, no painel:
 
 ### Colocar na internet
 
-Nesta etapa a página funciona só neste computador, porque as portas atendem apenas `localhost`. Os buscadores também estão bloqueados. Para divulgar o endereço será preciso hospedar o sistema.
+No computador a página só abre nele mesmo, porque as portas atendem apenas `localhost`. Para divulgar o endereço, siga [producao.md](producao.md). Os buscadores continuam bloqueados, inclusive em produção.
