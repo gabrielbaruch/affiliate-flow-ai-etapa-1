@@ -163,6 +163,8 @@ def test_every_route_except_public_ones_requires_login(client):
         "/api/v1/health/ready",
         "/api/v1/auth/login",
         "/api/v1/auth/logout",
+        # A volta do login da rede chega sem sessão; test_connections.py confere a proteção.
+        "/api/v1/connections/{network}/callback",
         "/api/v1/public/landing",
         "/api/v1/public/landing/items/{item_id}/image",
     }

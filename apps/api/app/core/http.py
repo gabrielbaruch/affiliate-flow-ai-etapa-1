@@ -62,6 +62,22 @@ SECURITY_HEADERS = {
 }
 
 
+class _HideLoginCodes(logging.Filter):
+    """O retorno do login de uma rede traz códigos no endereço; o log guarda só o caminho."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                arg.split("?", 1)[0] if isinstance(arg, str) and "/callback?" in arg else arg
+                for arg in record.args
+            )
+        return True
+
+
+def hide_login_codes() -> None:
+    logging.getLogger("uvicorn.access").addFilter(_HideLoginCodes())
+
+
 def _path_limit(path: str) -> int:
     if path == UPLOAD_PATH:
         return MAX_UPLOAD_BYTES

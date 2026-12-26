@@ -22,10 +22,11 @@ export type ChangeEvent = {
     | "metric"
     | "metric_import"
     | "product_import"
-    | "category";
+    | "category"
+    | "connection";
   entity_label: string;
   product_id: string | null;
-  action: "created" | "updated" | "deleted" | "restored" | "values_confirmed";
+  action: "created" | "updated" | "deleted" | "restored" | "values_confirmed" | "revoked";
   changes: Record<string, { from: Value; to: Value }>;
   created_at: string;
 };
@@ -72,6 +73,10 @@ const TITLES: Record<string, string> = {
   "category.created": "Categoria criada",
   "category.updated": "Categoria renomeada",
   "category.deleted": "Categoria excluída",
+  "connection.created": "Conta de rede social conectada",
+  "connection.updated": "Conta de rede social conectada de novo",
+  "connection.revoked": "Acesso à rede social deixou de valer",
+  "connection.deleted": "Conta de rede social desconectada",
 };
 
 const FIELDS: Record<string, string> = {

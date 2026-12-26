@@ -101,7 +101,16 @@ services:
       - --no-server-header
       - --no-access-log
       - --timeout-graceful-shutdown=20
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # Conexões com redes sociais: só a API recebe. Sem os dados, ficam desligadas.
+      EGRESS_PROXY: http://saida:8002
+      CONNECTIONS_KEY: ${CONNECTIONS_KEY:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
+      TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
+      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
     # Arquivos enviados passam por /tmp antes de irem para o banco.
     tmpfs: ["/tmp:size=512m"]
     volumes:
@@ -122,7 +131,7 @@ services:
       start_interval: 2s
     stop_grace_period: 30s
     mem_limit: 1536m
-    networks: [edge_api, app, data, voz]
+    networks: [edge_api, app, data, voz, saida]
 
   # --beat embute o agendador; mantenha um único worker.
   worker:
@@ -147,6 +156,20 @@ services:
     mem_limit: 2g
     cpus: ${WORKER_CPUS:-1.5}
     networks: [data, voz]
+
+  # Porta de saída da API: só alcança os endereços da Meta e da TikTok. Não recebe segredos.
+  saida:
+    <<: [*hardening, *api-image]
+    command: ["python", "-m", "app.gateway"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/saude', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    mem_limit: 128m
+    networks: [saida, internet]
 
   # Narração local, sem internet.
   voz:
@@ -251,6 +274,9 @@ networks:
   app: { internal: true }
   data: { internal: true }
   voz: { internal: true }
+  saida: { internal: true }
+  # Só a porta de saída usa.
+  internet:
 
 volumes:
   postgres_data:

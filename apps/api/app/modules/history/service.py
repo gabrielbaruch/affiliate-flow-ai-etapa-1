@@ -24,6 +24,7 @@ class EntityType(StrEnum):
     METRIC_IMPORT = "metric_import"
     PRODUCT_IMPORT = "product_import"
     CATEGORY = "category"
+    CONNECTION = "connection"
 
 
 class Action(StrEnum):
@@ -32,6 +33,7 @@ class Action(StrEnum):
     DELETED = "deleted"
     RESTORED = "restored"
     VALUES_CONFIRMED = "values_confirmed"
+    REVOKED = "revoked"
 
 
 def _plain(value: object) -> object:

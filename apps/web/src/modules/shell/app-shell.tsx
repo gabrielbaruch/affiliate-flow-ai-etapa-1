@@ -13,6 +13,7 @@ const SECTIONS = [
   ["/resultados", "Resultados"],
   ["/midia", "Mídia"],
   ["/links", "Links"],
+  ["/conexoes", "Conexões"],
   ["/categorias", "Categorias"],
   ["/historico", "Histórico"],
   ["/dashboard", "Serviços"],

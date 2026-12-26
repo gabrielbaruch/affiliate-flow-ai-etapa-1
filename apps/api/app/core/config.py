@@ -43,6 +43,18 @@ class Settings(BaseSettings):
     # Serviço local de narração. Vazio desliga a voz; o resto continua funcionando.
     voice_url: str = ""
 
+    # Conexões com redes sociais. Sem os dados do aplicativo de uma rede, ela fica desligada.
+    # 64 caracteres hexadecimais. Cifra os acessos; não fica no banco nem no backup.
+    connections_key: SecretStr = SecretStr("")
+    meta_app_id: str = ""
+    meta_app_secret: SecretStr = SecretStr("")
+    # Só para aplicativos com "Login do Facebook para Empresas".
+    meta_login_config_id: str = ""
+    tiktok_client_key: str = ""
+    tiktok_client_secret: SecretStr = SecretStr("")
+    # Porta de saída para as redes (app/gateway.py). Vazio usa a conexão direta.
+    egress_proxy: str = ""
+
     cookie_secure: bool = False
     session_idle_minutes: int = Field(default=60, ge=1)
     session_absolute_hours: int = Field(default=12, ge=1)

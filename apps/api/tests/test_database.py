@@ -29,6 +29,8 @@ def test_migrations_are_reversible(owner_engine):
         "content_versions",
         "contents",
         "link_conversions",
+        "oauth_attempts",
+        "social_connections",
         "landing_items",
         "landing_pages",
         "media_assets",

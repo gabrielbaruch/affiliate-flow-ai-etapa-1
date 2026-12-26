@@ -96,7 +96,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\backup.ps1
 - O arquivo vai para `copias-affiliate-flow`, na sua pasta de usuário. Para outro lugar, acrescente `-Pasta D:\copias`.
 - O sistema continua funcionando durante a cópia, e o arquivo é aberto e conferido antes de aparecer como pronto.
 - Nenhuma cópia antiga é apagada. Apague você as que não quiser mais e guarde ao menos uma fora do computador.
-- O `.env` não entra na cópia. Para voltar em outro computador, instale normalmente e restaure: um `.env` novo serve.
+- O `.env` não entra na cópia. Para voltar em outro computador, instale normalmente e restaure: um `.env` novo serve, mas as contas de redes sociais precisarão ser conectadas de novo.
 
 Para conferir uma cópia sem mudar nada, troque pelo nome do seu arquivo:
 

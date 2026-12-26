@@ -8,7 +8,7 @@ internet ──443──> nginx ──/api/──> api ──> postgres
                     └──/──> web ────┘
 ```
 
-Só o Nginx abre portas. Os demais serviços ficam em redes sem saída para a internet.
+Só o Nginx abre portas. Os demais serviços ficam em redes sem saída para a internet, menos `saida`, que só alcança os endereços da Meta e da TikTok.
 
 ## O que é preciso ter
 

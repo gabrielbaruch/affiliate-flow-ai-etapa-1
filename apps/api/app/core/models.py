@@ -9,6 +9,7 @@ from app.modules.affiliate_links import models as affiliate_links_models
 from app.modules.analytics import models as analytics_models
 from app.modules.auth import models as auth_models
 from app.modules.categories import models as categories_models
+from app.modules.connections import models as connections_models
 from app.modules.content import models as content_models
 from app.modules.conversions import models as conversions_models
 from app.modules.history import models as history_models
@@ -25,6 +26,7 @@ __all__ = [
     "analytics_models",
     "auth_models",
     "categories_models",
+    "connections_models",
     "content_models",
     "conversions_models",
     "history_models",
