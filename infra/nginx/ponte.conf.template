@@ -1,0 +1,24 @@
+# Entrada do sistema quando ele roda no computador e a ponte recebe a internet.
+# O HTTPS termina na ponte; daqui para lá, tudo passa pelo túnel cifrado.
+upstream api { zone destino_api 64k; server api:8000 resolve; keepalive 16; }
+upstream web { zone destino_web 64k; server web:3000 resolve; keepalive 16; }
+
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    # Só o túnel está nesta rede, e a ponte substitui o que o visitante enviar.
+    set_real_ip_from 172.31.251.0/28;
+    real_ip_header X-Forwarded-For;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+    include /etc/nginx/rotas.inc;
+}

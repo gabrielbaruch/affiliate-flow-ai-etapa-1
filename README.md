@@ -5,6 +5,7 @@ Etapa 9H: produtos e links de afiliados (Shopee e Mercado Livre), fábrica de co
 - **Como usar, do produto à publicação: [docs/guia-de-uso.md](docs/guia-de-uso.md)**
 - **Instalação no Windows: [docs/instalacao-windows.md](docs/instalacao-windows.md)**
 - **Instalação em VPS Linux: [docs/producao.md](docs/producao.md)**
+- **Painel na internet, com o sistema no computador: [docs/ponte.md](docs/ponte.md)**
 - **Página de ofertas na internet, com o painel no computador: [docs/cloudflare.md](docs/cloudflare.md)**
 - **Servidor gratuito da Oracle, passo a passo: [docs/oracle.md](docs/oracle.md)**
 - **Segurança, testes e riscos: [docs/etapa-9g-seguranca-e-testes.md](docs/etapa-9g-seguranca-e-testes.md)**

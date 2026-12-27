@@ -1,15 +1,17 @@
-"""Comandos administrativos: python -m app.cli create-admin | reset-password | disable-2fa"""
+"""Comandos administrativos: python -m app.cli --help"""
 
 import argparse
 import getpass
 import sys
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import models  # noqa: F401  (registra todos os modelos)
 from app.core.database import get_sessionmaker
 from app.modules.auth import service, two_factor
+from app.modules.auth.models import AdminUser
 from app.modules.auth.passwords import WeakPasswordError
 
 
@@ -31,6 +33,14 @@ def _disable_two_factor(db: Session) -> None:
     print("Desligada. Todas as sessões foram encerradas.")
 
 
+def _check_two_factor(db: Session) -> None:
+    """Sai com erro se o login ainda pede só a senha. Usado antes de abrir o painel à internet."""
+    admin = db.scalar(select(AdminUser))
+    if admin is None or admin.totp_enabled_at is None:
+        raise SystemExit("A verificação em duas etapas não está ativa.")
+    print("A verificação em duas etapas está ativa.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -39,6 +49,7 @@ def main(argv: list[str] | None = None) -> None:
     reset = commands.add_parser("reset-password", help="troca a senha e encerra as sessões")
     for command in (create, reset):
         command.add_argument("--password-stdin", action="store_true", help="lê a senha do stdin")
+    commands.add_parser("check-2fa", help="confere a verificação em duas etapas")
     commands.add_parser("disable-2fa", help="desliga a verificação em duas etapas")
     args = parser.parse_args(argv)
 
@@ -49,6 +60,8 @@ def main(argv: list[str] | None = None) -> None:
                 email = TypeAdapter(EmailStr).validate_python(raw_email.strip())
                 admin = service.create_admin(db, email, _read_password(args.password_stdin))
                 print(f"Administrador criado: {admin.email}")
+            elif args.command == "check-2fa":
+                _check_two_factor(db)
             elif args.command == "disable-2fa":
                 _disable_two_factor(db)
             else:

@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Tenta criar o servidor gratuito da Oracle até haver vaga. Rode no Cloud Shell do painel:
-#   bash criar-servidor.sh
+#   bash criar-servidor.sh          servidor para o sistema inteiro (ARM, 6 GB)
+#   bash criar-servidor.sh ponte    servidor pequeno, que só repassa ao computador
 # Precisa do arquivo oracle.pub na mesma pasta. Cria um único servidor e para.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-NAME=affiliate-flow
-SHAPE=VM.Standard.A1.Flex
+NETWORK=affiliate-flow
 KEY=oracle.pub
-DISK_GB=100
+case ${1:-sistema} in
+  sistema) NAME=affiliate-flow SHAPE=VM.Standard.A1.Flex DISK_GB=100 SIZES="2 1" MAX_OTHERS=0 ;;
+  ponte) NAME=affiliate-ponte SHAPE=VM.Standard.E2.1.Micro DISK_GB=50 SIZES="1" MAX_OTHERS=1 ;;
+  *) echo "Uso: criar-servidor.sh [ponte]" >&2; exit 1 ;;
+esac
 FREE_DISK_GB=200
 HOURS=10
 BETWEEN_TRIES=20
@@ -55,7 +59,7 @@ id=$(existing)
 
 others=$(value compute instance list --compartment-id "$compartment" --all \
   --query "length(data[?shape=='$SHAPE' && \"lifecycle-state\"!='TERMINATED'] || \`[]\`)" | clean)
-[ "${others:-0}" = 0 ] || fail "Já existe outro servidor $SHAPE. Somados, poderiam passar do limite gratuito."
+[ "${others:-0}" -le $MAX_OTHERS ] || fail "Já há $others servidor(es) $SHAPE. Mais um poderia passar do limite gratuito."
 
 used=0
 for kind in boot-volume volume; do
@@ -67,17 +71,31 @@ done
 [ $((used + DISK_GB)) -le $FREE_DISK_GB ] ||
   fail "Já há $used GB de disco em uso. Com mais $DISK_GB GB, passaria dos $FREE_DISK_GB GB gratuitos."
 
+if [ $SHAPE = VM.Standard.A1.Flex ]; then
+  architecture="contains(\"display-name\", 'aarch64')"
+else
+  architecture="!contains(\"display-name\", 'aarch64')"
+  # O tipo pequeno costuma existir em um só dos domínios.
+  offered=''
+  for domain in $domains; do
+    found=$(value compute shape list --compartment-id "$compartment" --availability-domain "$domain" --all \
+      --query "length(data[?shape=='$SHAPE'] || \`[]\`)" | clean)
+    [ "${found:-0}" = 0 ] || offered="$offered $domain"
+  done
+  domains=$offered
+  [ -n "$domains" ] || fail "A sua região não oferece o servidor $SHAPE."
+fi
 image=$(value compute image list --compartment-id "$compartment" --all \
   --operating-system "Canonical Ubuntu" --operating-system-version 24.04 --shape $SHAPE \
   --sort-by TIMECREATED --sort-order DESC \
-  --query "data[?contains(\"display-name\", 'aarch64') && !contains(\"display-name\", 'Minimal')].id | [0]" | clean)
+  --query "data[?$architecture && !contains(\"display-name\", 'Minimal')].id | [0]" | clean)
 [ -n "$image" ] || fail "Não achei a imagem do Ubuntu 24.04."
 
 say "Preparando a rede, separada das que já existem"
 vcn=$(value network vcn list --compartment-id "$compartment" --all \
-  --query "data[?\"display-name\"=='$NAME' && \"lifecycle-state\"=='AVAILABLE'].id | [0]" | clean)
+  --query "data[?\"display-name\"=='$NETWORK' && \"lifecycle-state\"=='AVAILABLE'].id | [0]" | clean)
 if [ -z "$vcn" ]; then
-  if ! vcn=$(value network vcn create --compartment-id "$compartment" --display-name $NAME \
+  if ! vcn=$(value network vcn create --compartment-id "$compartment" --display-name $NETWORK \
     --cidr-blocks '["10.20.0.0/16"]' --dns-label affiliateflow --wait-for-state AVAILABLE --query data.id 2>rede.log); then
     tail -n 20 rede.log >&2
     echo "Redes que já existem:" >&2
@@ -88,7 +106,7 @@ fi
 
 gateway=$(value network internet-gateway list --compartment-id "$compartment" --vcn-id "$vcn" --query 'data[0].id' | clean)
 [ -n "$gateway" ] || gateway=$(value network internet-gateway create --compartment-id "$compartment" --vcn-id "$vcn" \
-  --is-enabled true --display-name $NAME --wait-for-state AVAILABLE --query data.id 2>>rede.log)
+  --is-enabled true --display-name $NETWORK --wait-for-state AVAILABLE --query data.id 2>>rede.log)
 
 table=$(value network vcn get --vcn-id "$vcn" --query 'data."default-route-table-id"')
 oci network route-table update --rt-id "$table" --force --route-rules \
@@ -101,18 +119,20 @@ oci network security-list update --security-list-id "$firewall" --force --ingres
 
 subnet=$(value network subnet list --compartment-id "$compartment" --vcn-id "$vcn" --query 'data[0].id' | clean)
 [ -n "$subnet" ] || subnet=$(value network subnet create --compartment-id "$compartment" --vcn-id "$vcn" \
-  --cidr-block 10.20.0.0/24 --display-name $NAME --dns-label site --wait-for-state AVAILABLE --query data.id 2>>rede.log)
+  --cidr-block 10.20.0.0/24 --display-name $NETWORK --dns-label site --wait-for-state AVAILABLE --query data.id 2>>rede.log)
 
 say "Procurando vaga. Deixe esta aba aberta. Para desistir, aperte Ctrl+C."
 end=$((SECONDS + HOURS * 3600))
 while [ $SECONDS -lt $end ]; do
-  for cpus in 2 1; do
+  for cpus in $SIZES; do
+    flexible=()
+    [ $SHAPE != VM.Standard.A1.Flex ] || flexible=(--shape-config "{\"ocpus\":$cpus,\"memoryInGBs\":6}")
     for domain in $domains; do
       # Uma resposta perdida pode ter criado o servidor: confere antes de pedir outro.
       id=$(existing 2>/dev/null) || { say "A Oracle não respondeu. Tento de novo já já."; sleep $BETWEEN_TRIES; continue; }
       [ -z "$id" ] || finish "$id"
       if id=$(value compute instance launch --no-retry --compartment-id "$compartment" --availability-domain "$domain" \
-        --display-name $NAME --shape $SHAPE --shape-config "{\"ocpus\":$cpus,\"memoryInGBs\":6}" \
+        --display-name $NAME --shape $SHAPE "${flexible[@]}" \
         --image-id "$image" --boot-volume-size-in-gbs $DISK_GB --subnet-id "$subnet" --assign-public-ip true \
         --ssh-authorized-keys-file $KEY --instance-options '{"areLegacyImdsEndpointsDisabled":true}' \
         --query data.id 2>tentativa.log); then

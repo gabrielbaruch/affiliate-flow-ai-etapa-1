@@ -1,0 +1,100 @@
+# Sistema neste computador, acessível pela internet através da ponte. Leia docs/ponte.md.
+# Vale junto com o docker-compose.yml: scripts/ponte.ps1 liga e desliga pelo COMPOSE_FILE do .env.
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  # Nada fica aberto no computador: o único caminho é o túnel.
+  api:
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=2
+      - --proxy-headers
+      # Só a portaria está nesta rede, e só dela o cabeçalho X-Forwarded-For é aceito.
+      - --forwarded-allow-ips=172.31.250.0/28
+      - --no-server-header
+      - --no-access-log
+    environment:
+      APP_ENV: production
+      COOKIE_SECURE: "true"
+      ALLOWED_ORIGINS: https://${PONTE_DOMAIN:?rode scripts/ponte.ps1}
+      ALLOWED_HOSTS: ${PONTE_DOMAIN},api,127.0.0.1
+    ports: !reset []
+    networks: [borda_api]
+
+  web:
+    image: affiliate-flow-web:prod
+    build: !override { context: ./apps/web, target: production }
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: !reset []
+    ports: !reset []
+    networks: [borda_web]
+
+  portaria:
+    <<: *hardening
+    image: nginx:1.30.9-alpine
+    environment:
+      DOMAIN: ${PONTE_DOMAIN}
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/ponte.conf.template:/etc/nginx/templates/ponte.conf.template:ro
+      - ./infra/nginx/proxy.inc:/etc/nginx/proxy.inc:ro
+      - ./infra/nginx/rotas.inc:/etc/nginx/rotas.inc:ro
+    tmpfs: ["/etc/nginx/conf.d", "/var/cache/nginx:size=128m", "/run", "/tmp"]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/nginx-ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    networks: [borda_api, borda_web, ponte]
+
+  tunel:
+    <<: *hardening
+    image: affiliate-flow-tunel:local
+    build: ./infra/tunel
+    init: true
+    environment:
+      PONTE_IP: ${PONTE_IP:?rode scripts/ponte.ps1}
+      PONTE_HOST_KEY: ${PONTE_HOST_KEY:-}
+    tmpfs: ["/tmp:uid=1001,mode=700"]
+    volumes:
+      - ponte_chave:/chave
+    depends_on:
+      portaria: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "ssh", "-F", "/dev/null", "-S", "/tmp/controle", "-O", "check", "ponte"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 3s
+    stop_grace_period: 2s
+    networks: [ponte]
+
+networks:
+  borda_api:
+    internal: true
+    ipam: { config: [{ subnet: 172.31.250.0/28 }] }
+  borda_web: { internal: true }
+  ponte:
+    ipam: { config: [{ subnet: 172.31.251.0/28 }] }
+
+volumes:
+  ponte_chave:

@@ -392,3 +392,13 @@ def test_enabled_date_is_recorded(enabled, db):
     admin = db.scalar(select(AdminUser))
     assert abs((datetime.now(UTC) - admin.totp_enabled_at).total_seconds()) < 60
     assert two_factor.recovery_left(db, admin) == 10
+
+
+def test_terminal_check_tells_whether_it_is_on(admin):
+    with pytest.raises(SystemExit, match="não está ativa"):
+        cli.main(["check-2fa"])
+
+
+def test_terminal_check_passes_when_it_is_on(enabled, capsys):
+    cli.main(["check-2fa"])
+    assert "está ativa" in capsys.readouterr().out
