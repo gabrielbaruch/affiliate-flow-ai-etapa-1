@@ -63,4 +63,4 @@ Em **Página pública**, no painel:
 
 ### Colocar na internet
 
-No computador a página só abre nele mesmo, porque as portas atendem apenas `localhost`. Para divulgar o endereço, siga [producao.md](producao.md). Os buscadores continuam bloqueados, inclusive em produção.
+No computador a página só abre nele mesmo, porque as portas atendem apenas `localhost`. Para divulgar as ofertas, baixe a página e envie à Cloudflare, como em [cloudflare.md](cloudflare.md), ou instale o sistema inteiro em um servidor, como em [producao.md](producao.md). Os buscadores continuam bloqueados, inclusive em produção.

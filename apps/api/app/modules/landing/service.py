@@ -120,6 +120,11 @@ def _is_public(item: LandingItem) -> bool:
     return item.visible and not _problems(item)
 
 
+def public_rows(db: Session) -> list[tuple[PublicItem, MediaAsset | None]]:
+    """Os itens visíveis, cada um com a imagem que pode ser mostrada."""
+    return [(_public_item(item), _usable_image(item)) for item in _items(db) if _is_public(item)]
+
+
 def public_landing(db: Session, *, preview: bool = False) -> PublicLanding:
     """O que o visitante vê. A prévia do painel usa os mesmos dados, sem exigir publicação."""
     page = _page(db)
@@ -128,7 +133,7 @@ def public_landing(db: Session, *, preview: bool = False) -> PublicLanding:
     return PublicLanding(
         title=page.title,
         intro=page.intro,
-        items=[_public_item(item) for item in _items(db) if _is_public(item)],
+        items=[item for item, _ in public_rows(db)],
     )
 
 

@@ -4,36 +4,20 @@ import hashlib
 import re
 import tempfile
 import uuid
-from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from sqlalchemy.orm import Session
 
 from app.core.clock import local_date, today
 from app.core.errors import ConflictError, NotFoundError
+from app.core.package import CHUNK_BYTES, Package
 from app.core.types import fold
 from app.modules.content.brief import PLATFORM_NAMES
 from app.modules.posts.networks import NETWORKS, Network
 from app.modules.posts.schemas import PostStatus
 from app.modules.posts.service import PostState, get_state
 from app.modules.video.jobs import job_path, subtitles
-
-CHUNK_BYTES = 1024 * 1024
-
-
-@dataclass(frozen=True)
-class Package:
-    file: BinaryIO
-    size: int
-    filename: str
-
-    def chunks(self) -> Iterator[bytes]:
-        with self.file as source:
-            while chunk := source.read(CHUNK_BYTES):
-                yield chunk
 
 
 def _slug(text: str) -> str:

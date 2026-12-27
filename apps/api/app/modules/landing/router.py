@@ -2,9 +2,11 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Response, status
+from fastapi.responses import StreamingResponse
 
 from app.modules.auth.dependencies import CurrentAdmin, DbSession, require_admin
 from app.modules.landing import service
+from app.modules.landing.export import build_site
 from app.modules.landing.schemas import (
     ItemCreate,
     ItemOrder,
@@ -48,6 +50,12 @@ def preview_landing(db: DbSession):
 @router.get("/preview/items/{item_id}/image")
 def preview_image(item_id: uuid.UUID, db: DbSession, size: ImageSize = "thumb") -> Response:
     return _image(*service.public_image(db, item_id, thumbnail=size == "thumb", preview=True))
+
+
+@router.get("/site")
+def export_site(db: DbSession) -> StreamingResponse:
+    """ZIP com a página pronta para uma hospedagem de arquivos. Nada é enviado a ninguém."""
+    return build_site(db).response()
 
 
 @router.post("/items", response_model=LandingOut, status_code=status.HTTP_201_CREATED)

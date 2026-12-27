@@ -6,6 +6,7 @@ import type { Platform } from "@/modules/products/types";
 
 import type { PublicItem, PublicLanding } from "./types";
 
+// O mesmo conteúdo sai em arquivos por apps/api/app/modules/landing/export.py: mude os dois juntos.
 const ARTICLE: Record<Platform, "a" | "o"> = { shopee: "a", mercado_livre: "o" };
 
 type Source = {

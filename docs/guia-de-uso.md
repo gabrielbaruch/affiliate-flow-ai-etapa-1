@@ -12,7 +12,8 @@ Do produto à publicação, na ordem. Para instalar, veja [instalacao-windows.md
 | 4. Vídeo | **Vídeos > Abrir estúdio** | Escolha estilo, voz e duração. Assista, ajuste e gere a versão final |
 | 5. Rascunho | **Publicações** | Prepare a publicação, revise a legenda e aprove |
 | 6. Publicação | **Central** | Publique pela API ou baixe o pacote e publique à mão |
-| 7. Resultados | **Resultados** | Registre cliques, vendas e comissões, à mão ou por CSV |
+| 7. Página | **Página pública** | Escolha as ofertas, baixe a página e [envie à Cloudflare](cloudflare.md) |
+| 8. Resultados | **Resultados** | Registre cliques, vendas e comissões, à mão ou por CSV |
 
 O **Painel** resume tudo e diz de onde vem cada número.
 

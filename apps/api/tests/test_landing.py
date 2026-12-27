@@ -1,6 +1,8 @@
 """Página pública: administração, o que o visitante vê e identificação dos links."""
 
 import json
+from io import BytesIO
+from zipfile import ZipFile
 
 import pytest
 from sqlalchemy import text
@@ -239,3 +241,89 @@ def test_database_keeps_a_single_page(api, shop, db):
     )
     with pytest.raises(IntegrityError):
         db.execute(text(statement))
+
+
+# --- página em arquivos ---
+
+
+def download(api):
+    response = api.get(f"{URL}/site")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/zip"
+    with ZipFile(BytesIO(response.content)) as archive:
+        assert archive.testzip() is None
+        return {name: archive.read(name) for name in archive.namelist()}
+
+
+def test_site_has_the_same_public_content_and_nothing_else(api, shop, new_client):
+    # Funciona também com a página local fora do ar.
+    assert publish(api, published=False).status_code == 200
+    files, item = download(api), shop["item"]["id"]
+    assert set(files) == {
+        "_headers",
+        "site.css",
+        "site.js",
+        "index.html",
+        "404.html",
+        f"oferta/{item}.html",
+        f"img/{item}.webp",
+        f"img/{item}-grande.jpg",
+    }
+    home, offer = files["index.html"].decode(), files[f"oferta/{item}.html"].decode()
+    link = shop["link"]["url"]
+    assert "Achados da semana" in home and f'href="oferta/{item}.html"' in home
+    assert link not in home and f'href="{link}"' in offer
+    assert 'rel="sponsored nofollow noopener noreferrer"' in offer
+    for text_page in (home, offer):
+        assert "Publicidade." in text_page and "Bateria de 20 horas." in text_page
+    everything = b"".join(files.values())
+    for private in ("segredo", "admin@example.com", shop["product"]["id"], shop["media"]["id"]):
+        assert private.encode() not in everything
+    assert b"default-src 'none'" in files["_headers"]
+    assert new_client().get(f"{URL}/site").status_code == 401
+
+
+def test_site_leaves_out_what_is_not_public(api, shop, make_product):
+    hidden = make_product(name="Produto oculto")
+    add_link(api, hidden, "https://s.shopee.com.br/outro")
+    add(api, hidden)
+    assert "Produto oculto" not in download(api)["index.html"].decode()
+    show(api, shop["item"], visible=False)
+    response = api.get(f"{URL}/site")
+    assert response.status_code == 409 and "produto visível" in response.json()["detail"]
+
+
+def test_site_escapes_every_text(api, make_product):
+    attack = '"><script>alert(1)</script>'
+    product = make_product(name=f"Fone {attack}")
+    add_link(api, product)
+    item = show(api, add(api, product), description=f"Texto {attack}", claims_confirmed=True)
+    saved = publish(api, title=f"Loja {attack}", intro=f"Oi {attack}", claims_confirmed=True)
+    assert saved.status_code == 200, saved.text
+    files = download(api)
+    for name in ("index.html", f"oferta/{item['id']}.html"):
+        page = files[name].decode()
+        assert "alert(1)" in page and "<script>" not in page
+        assert page.count("<script") == 1
+
+
+def test_site_carries_the_expiry_of_prices_and_images(api, shop, db):
+    page = f"oferta/{shop['item']['id']}.html"
+    assert download(api)[page].count(b"data-until") == 1
+    db.execute(text("UPDATE media_assets SET license_expires_on = '2099-12-31'"))
+    db.commit()
+    assert b'data-until="2100-01-01T00:00:00-03:00"' in download(api)[page]
+    db.execute(text("UPDATE products SET values_checked_at = now() - interval '8 days'"))
+    db.execute(text("UPDATE media_assets SET license_expires_on = '2020-01-01'"))
+    db.commit()
+    files = download(api)
+    assert b"data-until" not in files[page] and b"R$" not in files[page]
+    assert not [name for name in files if name.startswith("img/")]
+
+
+@pytest.mark.parametrize("price, shown", [("1129.90", "1.129,90"), ("5", "5,00")])
+def test_site_writes_prices_in_brazilian_format(api, make_product, price, shown):
+    product = make_product(price=price)
+    add_link(api, product)
+    show(api, add(api, product))
+    assert f"R$&nbsp;{shown}" in download(api)["index.html"].decode()

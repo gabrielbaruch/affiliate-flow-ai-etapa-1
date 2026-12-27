@@ -5,6 +5,7 @@ import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ProductPicker } from "@/modules/products/product-picker";
 
+import { ExportCard } from "./export-card";
 import { ItemCard } from "./item-card";
 import { SettingsForm } from "./settings-form";
 import type { Landing } from "./types";
@@ -67,7 +68,10 @@ export function LandingEditor({ landing: initial }: { landing: Landing }) {
           ))}
         </ol>
       </section>
-      <SettingsForm landing={landing} onSaved={setLanding} />
+      <div>
+        <SettingsForm landing={landing} onSaved={setLanding} />
+        <ExportCard landing={landing} />
+      </div>
     </div>
   );
 }

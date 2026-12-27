@@ -84,15 +84,7 @@ def export_posts(
     id: Annotated[list[uuid.UUID], Query(min_length=1, max_length=MAX_PER_PACKAGE)],
 ) -> StreamingResponse:
     """ZIP com vídeo, textos e link de cada rascunho aprovado. Nada é enviado às redes."""
-    package = build_package(db, id)
-    return StreamingResponse(
-        package.chunks(),
-        media_type="application/zip",
-        headers={
-            "Content-Disposition": f'attachment; filename="{package.filename}"',
-            "Content-Length": str(package.size),
-        },
-    )
+    return build_package(db, id).response()
 
 
 @router.get("/{post_id}", response_model=PostDetail)
