@@ -9,6 +9,7 @@ const SECTIONS = [
   ["/produtos", "Produtos"],
   ["/conteudos", "Conteúdos"],
   ["/videos", "Vídeos"],
+  ["/publicar", "Publicar vídeo"],
   ["/publicacoes", "Publicações"],
   ["/central", "Central"],
   ["/pagina", "Página pública"],

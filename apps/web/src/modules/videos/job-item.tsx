@@ -6,7 +6,7 @@ import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatDateTime, formatSeconds, formatSize } from "@/lib/format";
 
-import { isActive, JOB_KIND, JOB_STATUS, type VideoJob } from "./types";
+import { isActive, JOB_KIND, JOB_STATUS, type VideoJob, videoPath } from "./types";
 
 type Props = { job: VideoJob; onChange: () => void; showVideo?: boolean };
 
@@ -34,7 +34,7 @@ export function JobItem({ job, onChange, showVideo = false }: Props) {
         </strong>
         <time dateTime={job.created_at}>{formatDateTime(job.created_at)}</time>
       </div>
-      {showVideo && <Link href={`/videos/${job.video.id}`}>{job.video.title}</Link>}
+      {showVideo && <Link href={videoPath(job.video)}>{job.video.title}</Link>}
       <p className={job.status === "failed" ? "form-error" : "muted"}>
         {JOB_STATUS[job.status]}
         {job.status === "running" && `: ${job.progress}%`}
@@ -59,7 +59,11 @@ export function JobItem({ job, onChange, showVideo = false }: Props) {
         <p className="hint">Inclua na publicação os créditos: {[...new Set(credits)].join("; ")}</p>
       )}
       {job.status === "succeeded" && !job.file_available && (
-        <p className="hint">O arquivo não está mais guardado.</p>
+        <p className="hint">
+          {job.removal_reason === "retention"
+            ? "Apagado pela limpeza automática, depois da publicação."
+            : "O arquivo não está mais guardado."}
+        </p>
       )}
       <div className="row-actions">
         {isActive(job) && (
@@ -77,7 +81,9 @@ export function JobItem({ job, onChange, showVideo = false }: Props) {
             <a href={`/api/v1${path}/file?download=true`}>
               Baixar {job.kind === "export" ? "MP4" : "prévia"}
             </a>
-            <a href={`/api/v1${path}/subtitles`}>Baixar legendas (SRT)</a>
+            {job.video.origin === "studio" && (
+              <a href={`/api/v1${path}/subtitles`}>Baixar legendas (SRT)</a>
+            )}
             <button
               type="button"
               className="secondary"

@@ -7,7 +7,7 @@ import { requireAdmin } from "@/modules/auth/session";
 import type { Page } from "@/modules/products/types";
 import { AppShell } from "@/modules/shell/app-shell";
 import { Pagination } from "@/modules/shell/pagination";
-import type { VideoListItem } from "@/modules/videos/types";
+import { type VideoListItem, videoPath } from "@/modules/videos/types";
 
 export default async function VideosPage({ searchParams }: { searchParams: SearchParams }) {
   const admin = await requireAdmin();
@@ -68,7 +68,8 @@ export default async function VideosPage({ searchParams }: { searchParams: Searc
               {result.items.map((video) => (
                 <tr key={video.id}>
                   <td className="break">
-                    <Link href={`/videos/${video.id}`}>{video.title}</Link>
+                    <Link href={videoPath(video)}>{video.title}</Link>
+                    {video.origin === "upload" && " (enviado pronto)"}
                     {video.version_label && ` (${video.version_label})`}
                   </td>
                   <td>

@@ -188,6 +188,11 @@ def _describe(issues: list[Issue]) -> str:
     return ", ".join(found[:5]) + more
 
 
+def _only_studio(video: Video) -> None:
+    if video.origin != "studio":
+        raise ConflictError("Este vídeo foi enviado pronto. Abra-o em Publicar vídeo.")
+
+
 def get_state(db: Session, video_id: uuid.UUID) -> VideoState:
     """Devolve também vídeos excluídos, para consulta e restauração."""
     video = db.scalar(
@@ -199,6 +204,7 @@ def get_state(db: Session, video_id: uuid.UUID) -> VideoState:
     )
     if video is None:
         raise NotFoundError("Vídeo não encontrado.")
+    _only_studio(video)
     spec = VideoSpec.model_validate(video.spec)
     media = load_media(db, spec)
     issues = _find_issues(_facts(db, video.product, video.studio), spec)
@@ -345,6 +351,7 @@ def lock_video(db: Session, video_id: uuid.UUID, *, deleted: bool = False) -> Vi
         raise NotFoundError("Vídeo não encontrado.")
     get_active_product(db, product_id, lock=True)
     video = db.scalar(select(Video).where(Video.id == video_id).with_for_update())
+    _only_studio(video)
     if deleted and video.deleted_at is None:
         raise ConflictError("O vídeo não está excluído.")
     if not deleted and video.deleted_at is not None:

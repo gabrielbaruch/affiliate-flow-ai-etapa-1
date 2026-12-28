@@ -19,6 +19,7 @@ from app.modules.media import models as media_models
 from app.modules.posts import models as posts_models
 from app.modules.products import models as products_models
 from app.modules.publishing import models as publishing_models
+from app.modules.uploads import models as uploads_models
 from app.modules.video import models as video_models
 
 __all__ = [
@@ -37,5 +38,6 @@ __all__ = [
     "posts_models",
     "products_models",
     "publishing_models",
+    "uploads_models",
     "video_models",
 ]

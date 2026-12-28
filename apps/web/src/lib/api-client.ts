@@ -1,5 +1,11 @@
 type ApiError = { loc: (string | number)[]; msg: string };
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string; fields?: string[] };
+export type ApiResult<T> = { ok: true; data: T } | {
+  ok: false;
+  message: string;
+  fields?: string[];
+  /** Ausente quando a conexão caiu antes da resposta. */
+  status?: number;
+};
 
 const FIELD_LABELS: Record<string, string> = {
   name: "Nome",
@@ -86,27 +92,31 @@ function describe(detail: string | ApiError[] | undefined): string {
 export async function apiSend<T = unknown>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
-  body?: object | FormData,
+  body?: object | FormData | Blob,
 ): Promise<ApiResult<T>> {
   try {
     const isForm = body instanceof FormData;
+    const isPart = body instanceof Blob;
     const response = await fetch(`/api/v1${path}`, {
       method,
-      headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
-      body: isForm ? body : body && JSON.stringify(body),
+      headers:
+        body && !isForm
+          ? { "Content-Type": isPart ? "application/octet-stream" : "application/json" }
+          : undefined,
+      body: isForm || isPart ? body : body && JSON.stringify(body),
     });
     if (response.status === 401) {
       // Recarga completa de propósito: descarta tudo o que estava em memória na sessão anterior.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
-      return { ok: false, message: "Sua sessão terminou. Entre novamente." };
+      return { ok: false, message: "Sua sessão terminou. Entre novamente.", status: 401 };
     }
     const data = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) return { ok: true, data: data as T };
     const fields = Array.isArray(data?.detail)
       ? (data.detail as ApiError[]).map(({ loc }) => String(loc.at(-1)))
       : undefined;
-    return { ok: false, message: describe(data?.detail), fields };
+    return { ok: false, message: describe(data?.detail), fields, status: response.status };
   } catch {
     return { ok: false, message: "Sem conexão com o servidor. Tente novamente." };
   }

@@ -18,6 +18,16 @@ location ~ "^/api/v1/(media|media/[0-9a-f-]+/license-proofs|(analytics/)?imports
     proxy_pass http://api;
 }
 
+# Vídeo pronto: chega em partes de até 8 MB, e uma queda repete só a parte.
+location ~ "^/api/v1/uploads/[0-9a-f-]+/parts$" {
+    limit_req zone=api burst=100 nodelay;
+    client_max_body_size 8m;
+    include /etc/nginx/proxy.inc;
+    proxy_request_buffering off;
+    proxy_read_timeout 180s;
+    proxy_pass http://api;
+}
+
 location /api/ {
     limit_req zone=api burst=100 nodelay;
     include /etc/nginx/proxy.inc;

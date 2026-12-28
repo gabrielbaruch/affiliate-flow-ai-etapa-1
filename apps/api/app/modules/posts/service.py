@@ -100,8 +100,12 @@ def _video_problems(db: Session, job: VideoJob | None) -> list[str]:
         return ["Escolha o vídeo: um MP4 final deste produto."]
     if job.video.deleted_at is not None:
         return ["O vídeo escolhido foi excluído."]
+    sent = job.video.origin == "upload"
     if not file_available(job):
-        return ["O arquivo do vídeo não está mais guardado. Exporte o MP4 de novo e escolha-o."]
+        again = "Envie o vídeo" if sent else "Exporte o MP4"
+        return [f"O arquivo do vídeo não está mais guardado. {again} de novo e escolha-o."]
+    if sent:
+        return []
     # A licença de uma mídia pode ter vencido depois que o MP4 foi gerado.
     spec = VideoSpec.model_validate(job.spec)
     return [f"Vídeo: {problem}" for problem in media_problems(spec, load_media(db, spec))]
@@ -269,7 +273,13 @@ def _starter_text(
     return caption, hashtags
 
 
-def create_posts(db: Session, actor: AdminUser, data: PostCreate) -> list[uuid.UUID]:
+def create_posts(
+    db: Session,
+    actor: AdminUser,
+    data: PostCreate,
+    text: tuple[str, list[str]] | None = None,
+) -> list[uuid.UUID]:
+    """text: legenda e hashtags já escritas em outra tela, no lugar das do conteúdo."""
     product = get_active_product(db, data.product_id, lock=True)
     _check_references(db, product.id, data.video_job_id, data.link_id)
     version = None
@@ -292,7 +302,9 @@ def create_posts(db: Session, actor: AdminUser, data: PostCreate) -> list[uuid.U
     if data.video_job_id and not data.allow_repeated:
         _reject_repeated(db, data)
     caption, hashtags = (version.caption, version.hashtags) if version else ("", [])
-    if version is None and data.write_caption:
+    if text:
+        caption, hashtags = text
+    elif version is None and data.write_caption:
         caption, hashtags = _starter_text(db, product.id, data.video_job_id)
     values = {
         "title": version.title if version else product.name,

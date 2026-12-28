@@ -9,6 +9,7 @@ from sqlalchemy import (
     String,
     Text,
     Uuid,
+    false,
     func,
     text,
 )
@@ -21,13 +22,16 @@ from app.modules.products.models import Product
 
 class Video(Base):
     __tablename__ = "videos"
+    __table_args__ = (CheckConstraint("origin IN ('studio', 'upload')", name="origin_known"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id"), index=True)
     # Conteúdo que deu origem às cenas. Mudar o conteúdo depois não muda o vídeo.
     content_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contents.id"))
     title: Mapped[str] = mapped_column(String(200))
-    # Formato em schemas.VideoSpec.
+    # studio: montado aqui. upload: arquivo pronto, sem cenas (modules/uploads).
+    origin: Mapped[str] = mapped_column(String(10), server_default="studio")
+    # Formato em schemas.VideoSpec. Vazio nos vídeos enviados prontos.
     spec: Mapped[dict] = mapped_column(JSONB)
     revision: Mapped[int]
     claims_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -59,6 +63,7 @@ class VideoJob(Base):
         CheckConstraint(
             "status <> 'failed' OR error_message IS NOT NULL", name="failure_explained"
         ),
+        CheckConstraint("removal_reason IN ('user', 'retention')", name="removal_reason_known"),
         Index("ix_video_jobs_video_id_created_at", "video_id", "created_at"),
         Index(
             "uq_video_jobs_active",
@@ -97,5 +102,25 @@ class VideoJob(Base):
     # [texto, início, fim] de cada legenda, medidos na voz. Vazio nos vídeos sem voz.
     captions: Mapped[list | None] = mapped_column(JSONB)
     file_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    removal_reason: Mapped[str | None] = mapped_column(String(10))
+    # A pessoa pediu para a limpeza automática não apagar este arquivo.
+    keep_file: Mapped[bool] = mapped_column(server_default=false())
 
     video: Mapped[Video] = relationship(lazy="raise", viewonly=True)
+
+
+class RetentionSetting(Base):
+    """Uma linha só. Sem ela, a limpeza automática está desligada."""
+
+    __tablename__ = "retention_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("enabled = (enabled_at IS NOT NULL)", name="enabled_has_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    enabled: Mapped[bool]
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

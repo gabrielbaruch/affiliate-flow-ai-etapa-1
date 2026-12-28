@@ -25,6 +25,8 @@ UPLOAD_PATH = "/api/v1/media"
 MAX_UPLOAD_BYTES = 51 * 1024 * 1024
 PROOF_PATH = re.compile(rf"{UPLOAD_PATH}/[0-9a-f-]{{36}}/license-proofs")
 MAX_PROOF_BODY_BYTES = 6 * 1024 * 1024
+VIDEO_PART_PATH = re.compile(r"/api/v1/uploads/[0-9a-f-]{36}/parts")
+MAX_VIDEO_PART_BYTES = 8 * 1024 * 1024
 CSV_PATHS = {
     f"/api/v1{path}{step}"
     for path in ("/analytics/imports", "/imports")
@@ -84,6 +86,8 @@ def _path_limit(path: str) -> int:
         return MAX_UPLOAD_BYTES
     if PROOF_PATH.fullmatch(path):
         return MAX_PROOF_BODY_BYTES
+    if VIDEO_PART_PATH.fullmatch(path):
+        return MAX_VIDEO_PART_BYTES
     if path in CSV_PATHS:
         return MAX_CSV_BODY_BYTES
     return MAX_BODY_BYTES

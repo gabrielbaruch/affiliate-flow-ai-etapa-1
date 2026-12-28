@@ -144,6 +144,8 @@ const FIELDS: Record<string, string> = {
   publishing_enabled: "Publicação por API",
   scheduling_enabled: "Agendamento",
   validated: "Conta validada",
+  file: "Arquivo do vídeo",
+  retention: "Limpeza automática",
   recovery_left: "Códigos de recuperação restantes",
 };
 
@@ -151,7 +153,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   platform: PLATFORM_LABELS,
   source: SOURCE_LABELS,
   kind: KIND_LABELS,
-  origin: ORIGIN_LABELS,
+  origin: { ...ORIGIN_LABELS, upload: "Enviado pronto" },
   license: LICENSE_LABELS,
   status: POST_STATUS,
   publication_status: PUBLICATION_STATUS,

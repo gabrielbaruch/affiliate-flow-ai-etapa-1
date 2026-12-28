@@ -37,7 +37,7 @@ class ProcessedFile:
     duration_ms: int | None = None
 
 
-def _detect_audio_video(raw: bytes) -> tuple[str, str] | None:
+def detect_audio_video(raw: bytes) -> tuple[str, str] | None:
     """Reconhece o formato pela assinatura do arquivo, não pelo nome."""
     head = raw[:4096]
     if head[4:8] == b"ftyp":
@@ -63,7 +63,7 @@ def process_file(raw: bytes) -> ProcessedFile:
         raise FieldError("file", "O arquivo está vazio.")
     if raw[4:8] == b"ftyp" and raw[8:12] in HEIC_BRANDS:
         return _process_heic(raw)
-    detected = _detect_audio_video(raw)
+    detected = detect_audio_video(raw)
     if detected is None:
         return _process_image(raw)
     if len(raw) > MAX_AV_BYTES:

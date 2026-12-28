@@ -6,13 +6,16 @@ from fastapi.responses import FileResponse
 
 from app.core.types import Page, PageNumber, PageSize, SearchTerm, fold
 from app.modules.auth.dependencies import CurrentAdmin, DbSession, require_admin
-from app.modules.video import jobs, service
+from app.modules.video import jobs, retention, service
 from app.modules.video.models import VideoJob
 from app.modules.video.schemas import (
     JobCreate,
     JobKind,
     JobOut,
     JobStatus,
+    KeepUpdate,
+    Retention,
+    RetentionUpdate,
     TemplateOut,
     VideoCreate,
     VideoDetail,
@@ -130,6 +133,24 @@ def get_job(job_id: uuid.UUID, db: DbSession):
 @router.post("/video-jobs/{job_id}/cancel", response_model=JobOut)
 def cancel_job(job_id: uuid.UUID, db: DbSession):
     return _job(jobs.cancel_job(db, job_id))
+
+
+@router.get("/video-retention", response_model=Retention)
+def get_retention(db: DbSession):
+    """A limpeza automática: se está ligada, o que ela vai apagar e quando."""
+    return retention.panel(db)
+
+
+@router.put("/video-retention", response_model=Retention)
+def update_retention(payload: RetentionUpdate, db: DbSession, admin: CurrentAdmin):
+    retention.update_setting(db, admin, payload.enabled, payload.confirmed)
+    return retention.panel(db)
+
+
+@router.put("/video-jobs/{job_id}/keep", response_model=Retention)
+def keep_file(job_id: uuid.UUID, payload: KeepUpdate, db: DbSession):
+    retention.set_keep(db, job_id, payload.keep)
+    return retention.panel(db)
 
 
 def _filename(job: VideoJob, extension: str) -> str:

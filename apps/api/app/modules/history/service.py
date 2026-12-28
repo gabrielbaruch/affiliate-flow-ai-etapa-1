@@ -55,7 +55,7 @@ def diff(before: dict[str, object], after: dict[str, object]) -> dict[str, dict]
 
 def record(
     db: Session,
-    actor: AdminUser,
+    actor: AdminUser | None,
     entity_type: EntityType,
     entity_id: uuid.UUID,
     label: str,
@@ -73,7 +73,8 @@ def record(
             product_id=product_id,
             action=action,
             changes=changes or {},
-            actor_id=actor.id,
+            # Sem pessoa: a limpeza automática, que ela ligou.
+            actor_id=actor.id if actor else None,
         )
     )
 

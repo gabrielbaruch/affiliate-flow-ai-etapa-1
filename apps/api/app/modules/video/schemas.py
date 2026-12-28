@@ -162,6 +162,7 @@ class VideoListItem(BaseModel):
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None
+    origin: Literal["studio", "upload"]
     style: str | None
     version_label: str | None
     product: VideoProduct
@@ -197,7 +198,47 @@ class JobVideo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    origin: Literal["studio", "upload"]
     title: str
+
+
+class RetentionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    confirmed: bool = False
+
+
+class KeepUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keep: bool
+
+
+class RetentionItem(BaseModel):
+    id: uuid.UUID
+    video: JobVideo
+    product_name: str
+    size_bytes: int
+    published_at: datetime | None
+    # Por que o arquivo fica, enquanto a publicação não terminou.
+    reason: str | None
+    keep: bool
+    delete_on: datetime | None
+
+
+class RemovedFile(BaseModel):
+    id: uuid.UUID
+    video: JobVideo
+    removed_at: datetime
+
+
+class Retention(BaseModel):
+    enabled: bool
+    enabled_at: datetime | None
+    days: int
+    items: list[RetentionItem]
+    removed: list[RemovedFile]
 
 
 class JobOut(BaseModel):
@@ -222,3 +263,5 @@ class JobOut(BaseModel):
     duration_ms: int | None
     has_sound: bool | None
     file_available: bool
+    # Quem apagou o arquivo: a pessoa ou a limpeza automática.
+    removal_reason: Literal["user", "retention"] | None

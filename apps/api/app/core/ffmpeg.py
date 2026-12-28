@@ -88,6 +88,16 @@ def run(
     return progress
 
 
+def describe(path: Path, content_type: str) -> str:
+    """O que o FFmpeg diz sobre o arquivo. Sem saída pedida, ele descreve e termina com erro."""
+    command = [executable(), "-hide_banner", "-nostdin", *source_args(path, content_type)]
+    try:
+        done = subprocess.run(command, capture_output=True, timeout=60, check=False)  # noqa: S603
+    except subprocess.TimeoutExpired as exc:
+        raise FfmpegError("tempo esgotado na leitura", timed_out=True) from exc
+    return done.stderr.decode(errors="replace")
+
+
 def _microseconds(progress: dict[str, str]) -> int:
     value = progress.get("out_time_us", "")
     return int(value) if value.isdigit() else 0

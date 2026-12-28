@@ -27,6 +27,7 @@ from app.modules.products.router import router as products_router
 from app.modules.publishing.router import router as publishing_router
 from app.modules.studio.router import router as studio_router
 from app.modules.system.router import router as system_router
+from app.modules.uploads.router import router as uploads_router
 from app.modules.video.router import router as video_router
 
 
@@ -61,6 +62,7 @@ def create_app() -> FastAPI:
         ads_router,
         video_router,
         studio_router,
+        uploads_router,
         posts_router,
         publishing_router,
         overview_router,

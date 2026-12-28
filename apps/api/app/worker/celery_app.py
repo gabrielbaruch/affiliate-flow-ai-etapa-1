@@ -28,6 +28,8 @@ celery_app.conf.update(
             "task": "maintenance.purge_expired_sessions",
             "schedule": 3600.0,
         },
+        "recover-uploads": {"task": "uploads.recover", "schedule": 60.0},
+        "clean-published-videos": {"task": "video.clean_published", "schedule": 3600.0},
         "recover-video-jobs": {"task": "video.recover_jobs", "schedule": 60.0},
     },
 )

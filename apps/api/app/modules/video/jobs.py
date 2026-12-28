@@ -55,6 +55,11 @@ def job_path(job_id: uuid.UUID) -> Path:
     return get_settings().video_dir / f"{job_id}.mp4"
 
 
+def original_path(upload_id: uuid.UUID) -> Path:
+    """O arquivo como foi enviado. O vídeo e a tarefa usam o identificador do envio."""
+    return get_settings().video_dir / f"{upload_id}.envio"
+
+
 def file_available(job: VideoJob) -> bool:
     return (
         job.status == JobStatus.SUCCEEDED
@@ -191,10 +196,17 @@ def remove_file(db: Session, job_id: uuid.UUID) -> None:
     if not file_available(get_job(db, job_id)):
         raise NotFoundError("Arquivo não encontrado.")
     db.execute(
-        update(VideoJob).where(VideoJob.id == job_id).values(file_removed_at=datetime.now(UTC))
+        update(VideoJob)
+        .where(VideoJob.id == job_id)
+        .values(file_removed_at=datetime.now(UTC), removal_reason="user")
     )
     db.commit()
+    unlink_files(job_id)
+
+
+def unlink_files(job_id: uuid.UUID) -> None:
     job_path(job_id).unlink(missing_ok=True)
+    original_path(job_id).unlink(missing_ok=True)
 
 
 def available_path(db: Session, job_id: uuid.UUID) -> tuple[VideoJob, Path]:
@@ -207,6 +219,8 @@ def available_path(db: Session, job_id: uuid.UUID) -> tuple[VideoJob, Path]:
 def subtitles(db: Session, job_id: uuid.UUID) -> str:
     """Legendas em SRT, com os mesmos cortes e tempos do vídeo."""
     job = get_job(db, job_id)
+    if job.video.origin == "upload":
+        return ""
     spec = VideoSpec.model_validate(job.spec)
 
     def stamp(seconds: float) -> str:

@@ -71,6 +71,7 @@ def clean_state(owner_engine):
                 " change_events, link_conversions, import_items, import_batches,"
                 " metric_entries, metric_imports,"
                 " landing_items, landing_pages, post_drafts,"
+                " uploaded_videos, retention_settings,"
                 " video_jobs, videos, content_versions, contents,"
                 " media_license_proofs, media_products, media_assets,"
                 " affiliate_links, products, categories,"

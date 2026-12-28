@@ -4,7 +4,8 @@ from app.core import models  # noqa: F401  (registra todos os modelos)
 from app.core.config import get_settings
 from app.core.database import get_sessionmaker
 from app.modules.auth.service import purge_expired_sessions
-from app.modules.video import jobs
+from app.modules.uploads import service as uploads
+from app.modules.video import jobs, retention
 from app.worker.celery_app import celery_app
 
 
@@ -26,3 +27,21 @@ def render_video_task(job_id: str) -> None:
 def recover_video_jobs_task() -> int:
     with get_sessionmaker()() as db:
         return jobs.recover_jobs(db)
+
+
+@celery_app.task(name=uploads.PROCESS_TASK, soft_time_limit=28 * 60, time_limit=30 * 60)
+def process_upload_task(upload_id: str) -> None:
+    with get_sessionmaker()() as db:
+        uploads.process(db, uuid.UUID(upload_id))
+
+
+@celery_app.task(name="uploads.recover")
+def recover_uploads_task() -> int:
+    with get_sessionmaker()() as db:
+        return uploads.recover(db)
+
+
+@celery_app.task(name="video.clean_published")
+def clean_published_videos_task() -> int:
+    with get_sessionmaker()() as db:
+        return retention.clean(db)

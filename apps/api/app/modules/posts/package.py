@@ -28,9 +28,12 @@ def _instructions(state: PostState, has_subtitles: bool) -> str:
     post = state.post
     rules = NETWORKS[Network(post.network)]
     approved_on = local_date(post.approved_at)
+    sent = post.video_job.video.origin == "upload"
     credits = dict.fromkeys(m["attribution"] for m in post.video_job.media if m["attribution"])
     files = [
-        "video.mp4: vídeo vertical pronto para envio",
+        "video.mp4: o vídeo que você enviou, pronto para publicar"
+        if sent
+        else "video.mp4: vídeo vertical pronto para envio",
         "legenda.txt: legenda e hashtags, para copiar e colar",
         "link-de-afiliado.txt: o link deste produto",
     ]

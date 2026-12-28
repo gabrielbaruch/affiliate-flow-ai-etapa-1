@@ -51,6 +51,10 @@ export type VideoSpec = {
 
 export type VideoTemplate = { key: string; label: string; description: string };
 
+export type VideoOrigin = "studio" | "upload";
+export const videoPath = ({ id, origin }: { id: string; origin: VideoOrigin }) =>
+  origin === "upload" ? `/publicar/${id}` : `/videos/${id}`;
+
 export type VideoListItem = {
   id: string;
   title: string;
@@ -59,6 +63,8 @@ export type VideoListItem = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** upload: enviado pronto, aberto em Publicar vídeo. */
+  origin: VideoOrigin;
   style: string | null;
   version_label: string | null;
   product: { id: string; name: string; platform: Platform };
@@ -85,7 +91,7 @@ export const JOB_KIND = { preview: "Prévia", export: "MP4 final" } as const;
 
 export type VideoJob = {
   id: string;
-  video: { id: string; title: string };
+  video: { id: string; title: string; origin: VideoOrigin };
   kind: keyof typeof JOB_KIND;
   status: keyof typeof JOB_STATUS;
   progress: number;
@@ -102,6 +108,7 @@ export type VideoJob = {
   duration_ms: number | null;
   has_sound: boolean | null;
   file_available: boolean;
+  removal_reason: "user" | "retention" | null;
 };
 
 export const isActive = (job: VideoJob) => job.status === "queued" || job.status === "running";

@@ -11,6 +11,14 @@ Do produto à publicação, na ordem. Para instalar, veja [instalacao-windows.md
 
 Detalhes e limites em [anuncio-pelo-link.md](anuncio-pelo-link.md).
 
+## Já tenho o vídeo
+
+1. Em **Publicar vídeo**, envie o arquivo (MP4, MOV ou WebM, até 300 MB).
+2. Escolha o produto, clique em **Gerar descrição** e ajuste o texto.
+3. Clique em **Preparar publicação**, revise e aprove cada rascunho.
+
+Detalhes, situações e limpeza automática em [publicar-video-pronto.md](publicar-video-pronto.md).
+
 ## Caminho completo
 
 | Passo | Onde | O que fazer |
@@ -38,6 +46,7 @@ Em **Segurança**, ative a verificação em duas etapas. Além da senha, o paine
 
 - Publicar algo que você não confirmou.
 - Reenviar uma publicação quando a rede não respondeu.
+- Apagar vídeos, a menos que você ligue a [limpeza automática](publicar-video-pronto.md#limpeza-automática).
 - Gerar link de afiliado, preencher comissão, inventar característica ou depoimento.
 - Entrar nas suas contas: o login é feito no site de cada rede, e a senha não passa por aqui.
 
@@ -60,6 +69,7 @@ Guarde também o arquivo `.env`, em lugar separado da cópia. Sem ele, será pre
 | "Resultado incerto" | Olhe o perfil e responda na tela o que você vê |
 | "Perdeu o horário" | O computador estava desligado. Prepare um novo envio |
 | "O acesso da conta não vale mais" | Conecte de novo em **Conexões** |
+| "Envio parado" em Publicar vídeo | Escolha o mesmo arquivo de novo: ele continua de onde parou |
 | Vídeo parado na fila | Veja **Serviços**; o worker precisa estar no ar |
 | "Código inválido ou já usado" | Espere o próximo código. Se continuar, acerte a hora do celular e do computador e reinicie o computador |
 | Perdi o celular | Entre com um código de recuperação. Em **Segurança**, desligue a verificação e ative de novo no aparelho novo |

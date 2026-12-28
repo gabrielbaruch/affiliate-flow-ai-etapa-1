@@ -56,6 +56,7 @@ docker-compose.prod.yml  produção
 ```
 
 - [docs/anuncio-pelo-link.md](docs/anuncio-pelo-link.md): do link ao anúncio, limites e plano de volta
+- [docs/publicar-video-pronto.md](docs/publicar-video-pronto.md): enviar vídeo pronto, descrição, limpeza automática e plano de volta
 - [docs/produtos-e-links.md](docs/produtos-e-links.md): regras de cadastro, formatos de URL e pontuação
 - [docs/etapa-9b-importacao-e-backup.md](docs/etapa-9b-importacao-e-backup.md): importação, cópia de segurança e plano de volta
 - [docs/etapa-9c-assistentes-de-links.md](docs/etapa-9c-assistentes-de-links.md): assistentes da Shopee e do Mercado Livre e plano de volta

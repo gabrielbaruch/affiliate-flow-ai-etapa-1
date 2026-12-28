@@ -352,6 +352,10 @@ th {
   gap: 2.5rem;
 }
 
+.video-first {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
 .detail section {
   margin-bottom: 2.5rem;
 }
