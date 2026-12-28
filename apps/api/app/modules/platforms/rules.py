@@ -212,6 +212,14 @@ class RecognizedUrl:
         return self.external_id is None
 
 
+def opaque_link(url: str) -> Platform | None:
+    """A loja de um link curto, que leva ao anúncio sem dizer qual é. None nos demais."""
+    parts = _parse(url)
+    if parts.hostname in SHARE_HOSTS:
+        return Platform.SHOPEE if parts.path.strip("/") else None
+    return next((key for key, rules in RULES.items() if rules.is_affiliate(parts)), None)
+
+
 def recognize_url(url: str) -> RecognizedUrl:
     """Descobre a plataforma e o tipo do endereço só pelo texto, sem abrir a página."""
     parts = _parse(url)

@@ -9,6 +9,7 @@ const FIELD_LABELS: Record<string, string> = {
   price: "Preço",
   commission_percent: "Comissão",
   notes: "Observações",
+  link: "Link do produto",
   url: "Link de afiliado",
   label: "Identificação",
   official_confirmed: "Confirmação",

@@ -45,7 +45,7 @@ def _proportional(value: Decimal, reference: Decimal, max_points: Decimal) -> De
 
 def calculate_score(
     *,
-    price: Decimal,
+    price: Decimal | None,
     commission_percent: Decimal | None,
     has_link: bool,
     has_image: bool,
@@ -53,8 +53,14 @@ def calculate_score(
     values_checked_at: datetime,
     now: datetime,
 ) -> Score:
-    known = commission_percent is not None
+    rated = commission_percent is not None
+    known = rated and price is not None
     earning = price * commission_percent / 100 if known else None
+    missing = [
+        field
+        for field, present in (("price", price is not None), ("commission_percent", rated))
+        if not present
+    ]
     not_informed = "Comissão não informada."
 
     done = [
@@ -91,18 +97,18 @@ def calculate_score(
             reason=f"R$ {format_br(price)} × {format_br(commission_percent)}%"
             f" = R$ {format_br(earning)} por venda."
             if known
-            else not_informed,
+            else ("Preço não informado." if rated else not_informed),
             rule=f"Proporcional; pontuação máxima a partir de R$ {format_br(EARNING_REFERENCE)}.",
         ),
         ScoreFactor(
             key="rate",
             label="Taxa de comissão",
             points=_proportional(commission_percent, RATE_REFERENCE, RATE_POINTS)
-            if known
+            if rated
             else None,
             max_points=RATE_POINTS,
             reason=f"Comissão informada de {format_br(commission_percent)}%."
-            if known
+            if rated
             else not_informed,
             rule=f"Proporcional; pontuação máxima a partir de {RATE_REFERENCE}%.",
         ),
@@ -120,14 +126,16 @@ def calculate_score(
         ScoreFactor(
             key="freshness",
             label="Atualidade dos valores",
-            points=_round(freshness * FRESH_POINTS),
+            points=_round(freshness * FRESH_POINTS) if len(missing) < 2 else None,
             max_points=FRESH_POINTS,
-            reason=f"Preço e comissão conferidos {checked}.",
+            reason=f"Preço e comissão conferidos {checked}."
+            if len(missing) < 2
+            else "Preço e comissão não informados.",
             rule=f"Máxima até {FRESH_DAYS} dias; cai até zero em {STALE_DAYS} dias.",
         ),
     ]
     return Score(
         value=sum((factor.points for factor in factors), Decimal(0)) if known else None,
-        missing=[] if known else ["commission_percent"],
+        missing=missing,
         factors=factors,
     )

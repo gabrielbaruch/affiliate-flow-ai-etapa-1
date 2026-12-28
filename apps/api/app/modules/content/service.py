@@ -295,6 +295,22 @@ def save_version(db: Session, actor: AdminUser, content_id: uuid.UUID, data: Ver
     db.commit()
 
 
+def renew_generated(
+    db: Session,
+    actor: AdminUser,
+    content_id: uuid.UUID,
+    fields: ContentFields,
+    provider: str,
+    model: str,
+) -> None:
+    """Outra geração do mesmo texto. As versões anteriores, editadas ou não, ficam guardadas."""
+    content = _lock_content(db, content_id)
+    values = _values(fields)
+    if values != _values(_get_version(db, content_id, content.current_version)):
+        _add_version(db, actor, content, values, origin="generated", provider=provider, model=model)
+    db.commit()
+
+
 def restore_version(
     db: Session, actor: AdminUser, content_id: uuid.UUID, number: int, base_version: int
 ) -> None:

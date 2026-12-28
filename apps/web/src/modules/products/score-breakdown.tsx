@@ -7,7 +7,7 @@ export function ScoreBreakdown({ score }: { score: Product["score"] }) {
     <section aria-labelledby="score-title">
       <h2 id="score-title">Pontuação comercial</h2>
       {score.value === null ? (
-        <p>Sem nota: informe a comissão para calcular.</p>
+        <p>Sem nota: informe o preço e a comissão para calcular.</p>
       ) : (
         <p className="score">
           <strong>{formatNumber(score.value)}</strong> de 100

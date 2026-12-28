@@ -18,7 +18,8 @@ class Brief:
     name: str
     platform: Platform
     category: str | None
-    price: str
+    # Nulo quando o preço não foi informado.
+    price: str | None
     features: tuple[str, ...]
 
     @property
@@ -37,6 +38,6 @@ def build_brief(product: Product) -> Brief:
         name=product.name,
         platform=Platform(product.platform),
         category=product.category.name if product.category else None,
-        price=f"R$ {format_br(product.price)}",
+        price=f"R$ {format_br(product.price)}" if product.price is not None else None,
         features=tuple(product.features),
     )

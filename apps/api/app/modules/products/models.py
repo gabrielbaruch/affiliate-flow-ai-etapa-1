@@ -46,10 +46,11 @@ class Product(Base):
     # Identificador contido na URL; impede cadastrar o mesmo anúncio duas vezes.
     external_id: Mapped[str] = mapped_column(String(100))
     category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id"), index=True)
-    price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # Nulo quando ninguém informou. Nunca é estimado.
+    price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     # Nulo quando o usuário ainda não informou. Nunca é estimado.
     commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    # Última vez em que o usuário informou ou confirmou preço e comissão.
+    # Última vez em que o usuário informou ou confirmou preço e comissão; sem eles, o cadastro.
     values_checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Copiadas do anúncio pelo usuário. São os únicos atributos citados nos textos gerados.
     features: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
@@ -59,7 +60,7 @@ class Product(Base):
     rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
     # Só o endereço. A imagem não é baixada; para usar, é preciso cadastrar em Mídia com licença.
     image_url: Mapped[str | None] = mapped_column(String(2048))
-    # {"campo": {"source": "manual" ou "csv", "checked_at": data}}
+    # {"campo": {"source": origem em FieldSource, "checked_at": data}}
     field_checks: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     notes: Mapped[str | None] = mapped_column(Text)
     search_text: Mapped[str] = mapped_column(Text)

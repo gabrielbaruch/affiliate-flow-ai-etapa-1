@@ -38,6 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         apiGet<Page<PostListItem>>(`/post-drafts?product_id=${id}&page_size=10`),
       ]);
 
+  const hasValues = product.price !== null || product.commission_percent !== null;
   return (
     <AppShell
       admin={admin}
@@ -72,6 +73,13 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           ))}
         </p>
       )}
+      {!product.deleted_at && (
+        <p>
+          <Link className="button" href={`/produtos/${id}/anuncio`}>
+            Criar anúncio
+          </Link>
+        </p>
+      )}
       <div className="detail">
         <div>
           {!product.deleted_at && (
@@ -90,17 +98,24 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <ScoreBreakdown score={product.score} />
           <section aria-labelledby="checked-title">
             <h2 id="checked-title">Conferência dos valores</h2>
-            <p>Preço e comissão conferidos em {formatDateTime(product.values_checked_at)}.</p>
+            <p>
+              {hasValues
+                ? `Preço e comissão conferidos em ${formatDateTime(product.values_checked_at)}.`
+                : "Preço e comissão não informados. Não são necessários para criar o anúncio."}
+            </p>
             <p>
               <PendingFields fields={product.pending} />
             </p>
             <FieldChecks checks={product.field_checks} />
-            <p>
-              <a href={product.product_url} target="_blank" rel="noopener noreferrer">
-                Abrir a página do produto
-              </a>
-            </p>
-            {!product.deleted_at && (
+            {/* Link curto no lugar da página: abrir contaria como clique no link de afiliado. */}
+            {!product.external_id.startsWith("link/") && (
+              <p>
+                <a href={product.product_url} target="_blank" rel="noopener noreferrer">
+                  Abrir a página do produto
+                </a>
+              </p>
+            )}
+            {!product.deleted_at && hasValues && (
               <ActionButton
                 method="POST"
                 path={`/products/${id}/confirm-values`}

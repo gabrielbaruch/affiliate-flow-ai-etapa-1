@@ -80,7 +80,9 @@ def _warnings(item: LandingItem) -> list[str]:
     warnings = []
     if item.media and not _usable_image(item):
         warnings.append("A imagem foi excluída ou a licença venceu. O produto aparece sem imagem.")
-    if item.show_price and not _price_is_fresh(item.product):
+    if item.show_price and item.product.price is None:
+        warnings.append("O preço não foi informado e não aparece.")
+    elif item.show_price and not _price_is_fresh(item.product):
         warnings.append(
             f"O preço foi conferido há mais de {FRESH_DAYS} dias e não aparece."
             " Confira os valores na página do produto."
@@ -100,7 +102,7 @@ def get_landing(db: Session) -> LandingOut:
 def _public_item(item: LandingItem) -> PublicItem:
     image = _usable_image(item)
     product = item.product
-    price_shown = item.show_price and _price_is_fresh(product)
+    price_shown = item.show_price and product.price is not None and _price_is_fresh(product)
     return PublicItem(
         id=item.id,
         name=product.name,

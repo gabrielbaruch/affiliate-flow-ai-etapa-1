@@ -93,7 +93,7 @@ class _Writer:
         self.feature_intro = self._pick(FEATURE_INTROS, index)
         self.price = (
             f"Preço informado: {brief.price}. Confira o valor atual antes de comprar."
-            if request.include_price
+            if request.include_price and brief.price
             else ""
         )
 

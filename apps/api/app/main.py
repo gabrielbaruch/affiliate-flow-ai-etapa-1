@@ -5,6 +5,7 @@ from fastapi import APIRouter, FastAPI
 from app.core import models  # noqa: F401  (registra todos os modelos)
 from app.core.config import get_settings
 from app.core.http import hide_login_codes, install_http_protections
+from app.modules.ads.router import router as ads_router
 from app.modules.affiliate_links.router import router as affiliate_links_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.dependencies import has_valid_session
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         conversions_router,
         media_router,
         content_router,
+        ads_router,
         video_router,
         studio_router,
         posts_router,

@@ -7,7 +7,7 @@ export type LandingItem = {
     id: string;
     name: string;
     platform: Platform;
-    price: string;
+    price: string | null;
     values_checked_at: string;
     links: AffiliateLink[];
     media: Media[];

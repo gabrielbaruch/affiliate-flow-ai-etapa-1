@@ -120,7 +120,7 @@ ORDERS = {
     ProductSort.RECENT: Product.created_at.desc(),
     ProductSort.NAME: func.lower(Product.name),
     ProductSort.PRICE_ASC: Product.price.asc(),
-    ProductSort.PRICE_DESC: Product.price.desc(),
+    ProductSort.PRICE_DESC: Product.price.desc().nulls_last(),
     ProductSort.COMMISSION: Product.commission_percent.desc().nulls_last(),
 }
 
@@ -257,21 +257,25 @@ def add_product(
     actor: AdminUser,
     data: ProductCreate,
     checks: dict[str, dict[str, str]] | None = None,
+    external_id: str | None = None,
 ) -> Product:
     """Prepara o produto e o histórico; quem chama confirma a transação.
 
     `checks` traz a origem e a data de cada dado importado. Sem ele, tudo foi digitado agora.
+    `external_id` só vem quando o endereço não diz qual é o anúncio.
     """
     now = datetime.now(UTC)
     values = data.model_dump()
     for field in OPTIONAL_TEXTS:
         values[field] = values[field] or None
     values["features"] = _checked_features(data.features)
-    external_id = _external_id(data.platform, data.product_url)
+    external_id = external_id or _external_id(data.platform, data.product_url)
     category = active_category_name(db, data.category_id)
     filled = [field for field, column in CHECKED_FIELDS.items() if values[column] is not None]
     manual = new_check(FieldSource.MANUAL, now)
     field_checks = {field: (checks or {}).get(field, manual) for field in filled}
+    if values["features"] and checks and "features" in checks:
+        field_checks["features"] = checks["features"]
     dates = [
         datetime.fromisoformat(field_checks[field]["checked_at"])
         for field in ("price", "commission_percent")
@@ -283,7 +287,7 @@ def add_product(
         external_id=external_id,
         field_checks=field_checks,
         # A conferência vale pela data do dado mais antigo.
-        values_checked_at=min(dates),
+        values_checked_at=min(dates, default=now),
     )
     _refresh_search_text(product)
     db.add(product)
@@ -315,7 +319,9 @@ def update_product(
     if "features" in values:
         values["features"] = _checked_features(values["features"])
     external_id = product.external_id
-    if "product_url" in values:
+    if "price" in values and values["price"] is None and product.price is not None:
+        raise FieldError("price", "Informe o preço. Ele não pode voltar a ficar vazio.")
+    if values.get("product_url", product.product_url) != product.product_url:
         external_id = _external_id(product.platform, values["product_url"])
     before = {field: getattr(product, field) for field in values}
     after = dict(values)
@@ -338,6 +344,8 @@ def update_product(
             checks.pop(field, None)
             if getattr(product, CHECKED_FIELDS[field]) is not None:
                 checks[field] = new_check(FieldSource.MANUAL, now)
+        if "features" in changes:
+            checks.pop("features", None)
         product.field_checks = checks
         _record(db, actor, product, Action.UPDATED, changes)
     commit_or_conflict(db, CONFLICTS)

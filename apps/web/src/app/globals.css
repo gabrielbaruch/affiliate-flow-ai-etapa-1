@@ -984,3 +984,65 @@ input[type="range"] {
     transform: scaleX(0.95);
   }
 }
+
+.main-field {
+  min-height: 3.4rem;
+  font-size: 1.125rem;
+}
+
+.main-button {
+  width: 100%;
+  min-height: 3.2rem;
+  margin-top: 1rem;
+  font-size: 1.125rem;
+}
+
+.analysis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1.5rem 3rem;
+}
+
+.findings {
+  margin: 0 0 1rem;
+}
+
+.findings div {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.findings dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.findings dd {
+  margin: 0;
+}
+
+.ad-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.ad-actions button {
+  min-height: 3.2rem;
+}
+
+.ad-text {
+  max-width: 46rem;
+  max-height: 32rem;
+  padding: 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+input[type="radio"] {
+  accent-color: var(--accent);
+}

@@ -36,7 +36,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         <div className="row-actions">
           <Link href="/produtos/importar">Importar</Link>
           <Link className="button" href="/produtos/novo">
-            Cadastrar produto
+            Criar anúncio
           </Link>
         </div>
       }

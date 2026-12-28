@@ -62,9 +62,13 @@ def voice_status() -> VoiceStatus:
     )
 
 
-def _style_problem(style: Style, features: int, clips: int, others: bool) -> str | None:
+def _style_problem(
+    style: Style, features: int, clips: int, others: bool, priced: bool
+) -> str | None:
     if features < style.min_features:
         return f"Cadastre ao menos {style.min_features} característica(s) no produto."
+    if style.key in ("offer", "comparison") and not priced:
+        return "Informe o preço: este estilo depende dele."
     if style.needs == "clip" and not clips:
         return "Envie um vídeo seu do produto na biblioteca de mídia."
     if style.needs == "compare" and not others:
@@ -96,7 +100,9 @@ def analyze(db: Session, product_id: uuid.UUID) -> StudioAnalysis:
     clips = len(media) - images
     features = len(product.features)
     others = db.scalar(
-        select(Product.id).where(Product.id != product.id, Product.deleted_at.is_(None)).limit(1)
+        select(Product.id)
+        .where(Product.id != product.id, Product.deleted_at.is_(None), Product.price.is_not(None))
+        .limit(1)
     )
     missing = []
     if features < 3:
@@ -121,7 +127,9 @@ def analyze(db: Session, product_id: uuid.UUID) -> StudioAnalysis:
                 needs=style.needs,
                 estimates=_estimates(style, product, voice=True),
                 silent_estimates=_estimates(style, product, voice=False),
-                unavailable_reason=_style_problem(style, features, clips, bool(others)),
+                unavailable_reason=_style_problem(
+                    style, features, clips, bool(others), product.price is not None
+                ),
             )
             for style in STYLES.values()
         ],
@@ -274,7 +282,10 @@ def create(db: Session, actor: AdminUser, data: StudioCreate) -> tuple[list[Vide
         media["second"] = videos.usable_media(db, other.id)
     if style.needs == "evidence":
         media |= _evidence(db, data.inputs)
-    problem = _style_problem(style, len(product.features), len(media["clip"]), other is not None)
+    priced = product.price is not None and (other is None or other.price is not None)
+    problem = _style_problem(
+        style, len(product.features), len(media["clip"]), other is not None, priced
+    )
     if problem:
         raise FieldError("style", problem)
 

@@ -134,7 +134,6 @@ export function ProductForm({ categories, product }: Props) {
             inputMode="decimal"
             defaultValue={toInput(product?.price)}
             placeholder="0,00"
-            required
           />
         </div>
         <div>

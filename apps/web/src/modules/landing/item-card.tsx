@@ -136,10 +136,12 @@ export function ItemCard({ item, first, last, busy, onSaved, onMove, onRemove }:
           <input
             type="checkbox"
             checked={showPrice}
+            disabled={product.price === null && !showPrice}
             onChange={(event) => setShowPrice(event.target.checked)}
           />
-          Mostrar o preço, {formatPrice(product.price)}, conferido em{" "}
-          {formatDateOnly(product.values_checked_at)}
+          {product.price === null
+            ? "Mostrar o preço: ainda não informado"
+            : `Mostrar o preço, ${formatPrice(product.price)}, conferido em ${formatDateOnly(product.values_checked_at)}`}
         </label>
         <label className="check">
           <input

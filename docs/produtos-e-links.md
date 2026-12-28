@@ -1,6 +1,6 @@
 # Produtos e links de afiliados
 
-Tudo é digitado, colado ou enviado por você. O sistema não abre as URLs, não busca preço, comissão ou imagem e não gera links.
+Tudo é digitado, colado ou enviado por você. O sistema não abre as URLs, não busca preço, comissão ou imagem e não gera links. Em **Criar anúncio**, ele lê o que está escrito no próprio link: veja [anuncio-pelo-link.md](anuncio-pelo-link.md).
 
 ## Produto
 
@@ -9,7 +9,7 @@ Tudo é digitado, colado ou enviado por você. O sistema não abre as URLs, não
 | Nome | 2 a 200 caracteres |
 | Plataforma | Shopee ou Mercado Livre; não muda depois do cadastro |
 | URL do produto | Formato da plataforma escolhida. O mesmo anúncio não pode ser cadastrado duas vezes |
-| Preço | Obrigatório, maior que zero, até 2 casas decimais |
+| Preço | Opcional, maior que zero, até 2 casas decimais. Vazio aparece como "Não informado"; depois de informado, não volta a ficar vazio. A importação continua pedindo |
 | Comissão | Opcional, de 0 a 100%. Vazia significa "não informada" e nunca é preenchida pelo sistema |
 | Características | Opcionais, até 20. Copie só o que está no anúncio; relato de uso e depoimento são recusados. São os únicos atributos usados nos textos gerados |
 | Descrição, vendedor, avaliação (0 a 5), endereço da imagem | Opcionais, só para consulta. O que falta aparece como "Pendente de preenchimento". A imagem não é baixada: para usar, cadastre em **Mídia** com a licença |

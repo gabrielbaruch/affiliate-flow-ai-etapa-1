@@ -2,6 +2,15 @@
 
 Do produto à publicação, na ordem. Para instalar, veja [instalacao-windows.md](instalacao-windows.md).
 
+## Anúncio pelo link
+
+1. Em **Produtos > Criar anúncio**, cole o link e clique em **Analisar produto**. Fotos, observação e link de afiliado são opcionais.
+2. Confira a análise. **Confirmado** veio do link ou de você; **Sugerido** é ideia para o tipo de produto.
+3. Escolha **Gerar vídeo** (roteiros de 90, 60, 45, 30 e 15 s) ou **Gerar descrição**.
+4. Revise, copie, ou faça a montagem com as suas fotos e exporte o MP4.
+
+Detalhes e limites em [anuncio-pelo-link.md](anuncio-pelo-link.md).
+
 ## Caminho completo
 
 | Passo | Onde | O que fazer |

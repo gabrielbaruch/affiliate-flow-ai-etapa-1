@@ -47,10 +47,14 @@ ImageUrl = Annotated[CleanText, AfterValidator(_image_address)]
 
 
 class FieldSource(StrEnum):
-    """Quem informou o dado. O sistema nunca preenche sozinho."""
+    """De onde veio o dado. O que o sistema leu ou sugeriu fica separado do que foi informado."""
 
     MANUAL = "manual"
     CSV = "csv"
+    # Lido no texto do endereço do anúncio.
+    LINK = "link"
+    # Deduzido pelo nome do produto; falta alguém confirmar.
+    SUGGESTION = "suggestion"
 
 
 class FieldCheck(BaseModel):
@@ -74,7 +78,7 @@ class ProductCreate(BaseModel):
     platform: Platform
     product_url: StoreUrl
     category_id: uuid.UUID | None = None
-    price: Price
+    price: Price | None = None
     commission_percent: Percent | None = None
     features: Features = []
     description: Description | None = None
@@ -105,11 +109,9 @@ class ProductUpdate(BaseModel):
 
     @model_validator(mode="after")
     def _required_fields_stay_filled(self) -> Self:
-        for field in ("name", "product_url", "price", "features"):
+        for field in ("name", "product_url", "features"):
             if field in self.model_fields_set and getattr(self, field) is None:
-                raise ValueError(
-                    "Nome, URL do produto, preço e características não aceitam valor nulo."
-                )
+                raise ValueError("Nome, URL do produto e características não aceitam valor nulo.")
         return self
 
 
@@ -127,7 +129,7 @@ class ProductOut(BaseModel):
     product_url: str
     external_id: str
     category: CategoryOut | None
-    price: Decimal
+    price: Decimal | None
     commission_percent: Decimal | None
     values_checked_at: datetime
     features: list[str]

@@ -44,7 +44,13 @@ export function ProductTable({ products }: { products: Product[] }) {
                 </td>
                 <td>{PLATFORM_LABELS[product.platform]}</td>
                 <td>{product.category?.name ?? <span className="muted">Sem categoria</span>}</td>
-                <td className="number">{formatPrice(product.price)}</td>
+                <td className="number">
+                  {product.price === null ? (
+                    <span className="muted">Não informado</span>
+                  ) : (
+                    formatPrice(product.price)
+                  )}
+                </td>
                 <td className="number">
                   {product.commission_percent === null ? (
                     <span className="muted">Não informada</span>

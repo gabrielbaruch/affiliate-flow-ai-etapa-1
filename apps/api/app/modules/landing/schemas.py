@@ -47,7 +47,7 @@ class ItemProduct(BaseModel):
     id: uuid.UUID
     name: str
     platform: Platform
-    price: Decimal
+    price: Decimal | None
     values_checked_at: datetime
     links: list[AffiliateLinkOut]
     media: list[MediaOut]

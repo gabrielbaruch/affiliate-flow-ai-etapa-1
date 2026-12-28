@@ -79,7 +79,7 @@ def _features(story: Story, source: str = "product", first: int = 0) -> list[Bea
 
 
 def _price(story: Story, priority: int = 1) -> list[Beat]:
-    if not story.include_price:
+    if not story.include_price or not story.brief.price:
         return []
     return [
         Beat(story.brief.price, f"Preço informado: {story.brief.price}.", priority=priority),
@@ -114,7 +114,7 @@ def _curiosity(story: Story) -> list[Beat]:
 
 
 def _offer(story: Story) -> list[Beat]:
-    price = story.brief.price
+    price = story.brief.price or ""
     return [
         Beat(price, f"Preço informado no cadastro: {price}."),
         say("O valor pode mudar: confira na página antes de comprar."),
@@ -161,8 +161,8 @@ def _demo(story: Story) -> list[Beat]:
 def _comparison(story: Story) -> list[Beat]:
     other = story.other
     beats = [
-        Beat(f"{story.name}: {story.brief.price}", priority=0),
-        Beat(f"{story.other_name}: {other.price}", source="second"),
+        Beat(f"{story.name}: {story.brief.price or ''}", priority=0),
+        Beat(f"{story.other_name}: {other.price or ''}", source="second"),
         say("São os preços informados no cadastro. Confira os valores atuais."),
     ]
     pairs = max(len(story.brief.features), len(other.features))

@@ -64,7 +64,6 @@ def test_commission_is_never_filled_in(api, make_product):
         ({"price": "1.999"}, "price"),
         ({"price": "10000000"}, "price"),
         ({"price": "NaN"}, "price"),
-        ({"price": None}, "price"),
         ({"commission_percent": "100.01"}, "commission_percent"),
         ({"commission_percent": "-1"}, "commission_percent"),
         ({"category_id": str(uuid.uuid4())}, "category_id"),
