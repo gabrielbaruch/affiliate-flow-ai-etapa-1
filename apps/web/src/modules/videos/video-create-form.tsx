@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import type { ContentListItem } from "@/modules/content/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { Video, VideoTemplate } from "./types";
 
@@ -70,9 +71,9 @@ export function VideoCreateForm({ productId, contents, contentId, templates }: P
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Montando…" : "Montar com mídia local"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

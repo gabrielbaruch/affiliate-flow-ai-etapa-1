@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { exportUrl, type Post } from "@/modules/posts/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { Publication } from "./types";
 
@@ -54,9 +55,9 @@ export function ManualForm({ post }: { post: Post }) {
             {error}
           </p>
         )}
-        <button type="submit" className="secondary" disabled={pending}>
+        <SubmitButton className="secondary" disabled={pending}>
           Já publiquei: registrar
-        </button>
+        </SubmitButton>
       </form>
     </details>
   );

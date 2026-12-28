@@ -49,7 +49,8 @@ infra/nginx/           configuração do Nginx de produção
 scripts/               instalação, cópia de segurança, redes e verificação no Windows
 scripts/vps/           instalação, certificado, backup, restauração e atualização
 docs/                  instalação, auditoria e arquitetura
-docker-compose.yml       desenvolvimento
+docker-compose.yml       uso no computador
+docker-compose.dev.yml   acréscimo para quem altera o código
 docker-compose.test.yml  testes, em pilha separada
 docker-compose.prod.yml  produção
 ```
@@ -63,12 +64,13 @@ docker-compose.prod.yml  produção
 - [docs/publicacoes-e-pagina.md](docs/publicacoes-e-pagina.md): rascunhos, aprovação, pacote para publicar e página pública
 - [docs/etapa-9d-conexoes.md](docs/etapa-9d-conexoes.md): criar os aplicativos e conectar Instagram e TikTok
 - [docs/etapa-9f-publicacao.md](docs/etapa-9f-publicacao.md): Central, agendamento, situações e Painel
+- [docs/correcoes-e-velocidade.md](docs/correcoes-e-velocidade.md): correções e ganhos de velocidade, com medições e plano de volta
 - [docs/resultados.md](docs/resultados.md): registro de números, cálculos, importação e exportação de CSV
 - [docs/arquitetura.md](docs/arquitetura.md): segurança e como criar um módulo novo
 
 ## Testes
 
-Rodam em containers, rede e banco próprios; não tocam nos dados de desenvolvimento.
+Rodam em containers, rede e banco próprios; não tocam nos seus dados.
 
 ```powershell
 docker compose -f docker-compose.test.yml run --rm --build api-tests
@@ -78,7 +80,7 @@ docker compose -f docker-compose.test.yml run --rm --build api-tests
 docker compose -f docker-compose.test.yml down
 ```
 
-Com a pilha de desenvolvimento no ar, confira os serviços:
+Com o sistema no ar, confira os serviços:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1

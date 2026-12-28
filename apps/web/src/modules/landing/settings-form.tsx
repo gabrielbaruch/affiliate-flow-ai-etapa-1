@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { ClaimsCheck } from "./claims-check";
 import type { Landing } from "./types";
@@ -95,9 +96,9 @@ export function SettingsForm({ landing, onSaved }: Props) {
           </p>
         )}
         <div className="row-actions">
-          <button type="submit" disabled={pending}>
+          <SubmitButton disabled={pending}>
             Salvar textos
-          </button>
+          </SubmitButton>
           <button
             type="button"
             className="secondary"

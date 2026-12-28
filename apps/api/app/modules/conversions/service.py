@@ -27,7 +27,7 @@ from app.modules.conversions.schemas import (
     MatchRequest,
     MatchResult,
 )
-from app.modules.platforms.rules import InvalidUrlError, Platform, recognize_url
+from app.modules.platforms.rules import InvalidUrlError, Platform, clean_url, recognize_url
 from app.modules.products.models import Product
 
 OPEN_CONFLICT = {
@@ -128,7 +128,7 @@ def _read_line(number: int, line: str, platform: Platform) -> tuple[list[Match],
     found: list[Match] = []
     products: set[str] = set()
     for raw in URL_IN_TEXT.findall(line):
-        url = raw.rstrip(".)")
+        url = clean_url(raw)
         match = Match(line=number, url=url[:2048], kind=MatchKind.UNKNOWN)
         try:
             recognized = recognize_url(url)

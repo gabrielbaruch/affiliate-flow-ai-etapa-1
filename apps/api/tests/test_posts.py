@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import uuid
 import zipfile
 from datetime import UTC, datetime
@@ -428,3 +429,50 @@ def test_drafts_themselves_have_no_way_to_publish():
         "/{post_id}/restore",
         "/{post_id}/review",
     ]
+
+
+def test_starter_caption_comes_from_the_product(api, make_product, make_export):
+    product = make_product(name="Fone Azul", features=["Bateria de 20 horas", "Cor preta"])
+    link, export = add_link(api, product), make_export(product)
+    [post] = new_posts(
+        api, product, video_job_id=export["id"], link_id=link["id"], write_caption=True
+    )
+    assert "Fone Azul" in post["caption"]
+    assert "Bateria de 20 horas" in post["caption"]
+    assert "link de afiliado" in post["caption"]
+    assert "R$" not in post["caption"]
+    assert "#publi" in post["hashtags"]
+    assert (post["issues"], post["problems"], post["warnings"]) == ([], [], [])
+
+
+def test_starter_caption_follows_the_studio_choices(api, db, make_product, make_export):
+    product = make_product(name="Fone Bluetooth Azul Dobrável", price="129.90")
+    export = make_export(product)
+    for name, shown in (("Fone Azul", "Fone Azul"), ("O melhor fone do mundo", product["name"])):
+        studio = {"inputs": {"name": name, "include_price": True}}
+        db.execute(
+            text("UPDATE videos SET studio = CAST(:studio AS jsonb) WHERE id = :id"),
+            {"studio": json.dumps(studio), "id": export["video"]["id"]},
+        )
+        db.commit()
+        [post] = new_posts(
+            api, product, video_job_id=export["id"], write_caption=True, allow_repeated=True
+        )
+        assert shown in post["caption"]
+        assert "R$ 129,90" in post["caption"]
+        assert post["issues"] == []
+
+
+def test_second_draft_of_the_same_video_needs_confirmation(api, make_product, make_export):
+    product = make_product()
+    data = {"video_job_id": make_export(product)["id"]}
+    new_posts(api, product, **data)
+    payload = {"product_id": product["id"], "networks": ["instagram", "tiktok"]} | data
+    refused = api.post(URL, json=payload)
+    assert refused.status_code == 422
+    [error] = refused.json()["detail"]
+    assert error["loc"][-1] == "allow_repeated"
+    assert error["msg"] == "Este vídeo já tem rascunho para Instagram."
+    assert api.get(URL).json()["total"] == 1
+    new_posts(api, product, networks=("tiktok",), **data)
+    new_posts(api, product, allow_repeated=True, **data)

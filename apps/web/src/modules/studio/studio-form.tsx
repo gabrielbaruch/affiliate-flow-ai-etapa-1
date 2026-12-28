@@ -8,8 +8,10 @@ import { MediaPicker } from "@/modules/media/media-picker";
 import type { Media, ProductRef } from "@/modules/media/types";
 import { ProductPicker } from "@/modules/products/product-picker";
 import type { VideoTemplate } from "@/modules/videos/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { StudioAnalysis, StudioCreated } from "./types";
+import { isShort } from "./duration";
 import { VoiceField } from "./voice-field";
 
 type Props = { productId: string; analysis: StudioAnalysis; templates: VideoTemplate[] };
@@ -22,12 +24,15 @@ export function StudioForm({ productId, analysis, templates }: Props) {
     analysis.voice.unavailable_reason ? null : (analysis.voice.voices[0]?.key ?? null),
   );
   const [speed, setSpeed] = useState(105);
+  const [target, setTarget] = useState(30);
   const [other, setOther] = useState<ProductRef | null>(null);
   const [before, setBefore] = useState<Media | null>(null);
   const [after, setAfter] = useState<Media | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const style = analysis.styles.find(({ key }) => key === styleKey);
+  const estimate = (voice ? style?.estimates : style?.silent_estimates)?.[target] ?? target;
+  const noMedia = analysis.images + analysis.clips === 0 && style?.needs !== "evidence";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +43,7 @@ export function StudioForm({ productId, analysis, templates }: Props) {
     const result = await apiSend<StudioCreated>("POST", "/studio/videos", {
       product_id: productId,
       style: styleKey,
-      target_seconds: Number(form.get("target_seconds")),
+      target_seconds: target,
       template: text("template") || null,
       voice,
       voice_speed: voice ? speed : undefined,
@@ -182,7 +187,12 @@ export function StudioForm({ productId, analysis, templates }: Props) {
       <div className="columns">
         <div>
           <label htmlFor="target_seconds">Duração máxima</label>
-          <select id="target_seconds" name="target_seconds" defaultValue="30">
+          <select
+            id="target_seconds"
+            value={target}
+            onChange={(event) => setTarget(Number(event.target.value))}
+            aria-describedby="target-hint"
+          >
             {analysis.durations.map((seconds) => (
               <option key={seconds} value={seconds}>
                 {seconds} segundos
@@ -199,6 +209,11 @@ export function StudioForm({ productId, analysis, templates }: Props) {
           </select>
         </div>
       </div>
+      <p className={isShort(estimate, target) ? "notice" : "hint"} id="target-hint">
+        Com os dados deste produto, o vídeo deve ficar com cerca de {estimate} segundos.
+        {isShort(estimate, target) &&
+          " Para chegar mais perto do tempo escolhido, cadastre mais características no produto."}
+      </p>
       <label htmlFor="template">Visual</label>
       <select id="template" name="template" defaultValue="">
         <option value="">Indicado para o estilo</option>
@@ -215,14 +230,20 @@ export function StudioForm({ productId, analysis, templates }: Props) {
         onChange={setVoice}
         onSpeed={setSpeed}
       />
+      {noMedia && (
+        <label className="check notice">
+          <input type="checkbox" required />
+          Este produto não tem foto nem vídeo. Montar mesmo assim, só com texto sobre um fundo liso.
+        </label>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Montando…" : "Montar vídeo"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

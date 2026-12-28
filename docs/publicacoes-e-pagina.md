@@ -2,7 +2,7 @@
 
 ## Rascunhos para TikTok e Instagram
 
-Em **Publicações > Preparar publicação**, escolha o produto. O sistema cria um rascunho para cada rede com o MP4 final, a legenda e as hashtags de um conteúdo salvo e o link de afiliado. Cada rascunho é independente.
+Em **Publicações > Preparar publicação**, escolha o produto. O sistema cria um rascunho para cada rede com o MP4 final, a legenda e as hashtags e o link de afiliado. A legenda pode vir de um conteúdo salvo ou já pronta, escrita só com os dados do cadastro. Repetir o mesmo vídeo na mesma rede pede confirmação. Cada rascunho é independente.
 
 Esta tela só prepara e aprova: **nada é enviado às redes por aqui.** Depois de aprovar, publique à mão com o pacote ou pela [Central](etapa-9f-publicacao.md), que nasce desligada e pede a sua confirmação.
 

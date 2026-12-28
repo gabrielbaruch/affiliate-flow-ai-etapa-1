@@ -1,21 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { parseDecimal, toInput } from "@/lib/format";
 import type { Category } from "@/modules/categories/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { AdFields } from "./ad-fields";
 import { PLATFORM_LABELS, type Product } from "./types";
 
 type Props = { categories: Category[]; product?: Product };
 
+/** Outra ação desta mesma tela pode ter atualizado o produto depois do último salvamento. */
+const latest = (shown: string, saved: string) =>
+  saved && Date.parse(saved) > Date.parse(shown) ? saved : shown;
+
 export function ProductForm({ categories, product }: Props) {
   const router = useRouter();
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [pending, setPending] = useState(false);
+  // A versão que está na tela: a API recusa salvar por cima de uma mudança feita em outra aba.
+  const saved = useRef("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,12 +47,20 @@ export function ProductForm({ categories, product }: Props) {
     setPending(true);
     setMessage(null);
     const result = product
-      ? await apiSend<Product>("PATCH", `/products/${product.id}`, values)
+      ? await apiSend<Product>("PATCH", `/products/${product.id}`, {
+          ...values,
+          base_updated_at: latest(product.updated_at, saved.current),
+        })
       : await apiSend<Product>("POST", "/products", { ...values, platform: text("platform") });
+    if (!result.ok) {
+      setPending(false);
+      return setMessage({ text: result.message, failed: true });
+    }
+    // No cadastro, o botão continua desligado até a próxima tela abrir: outro clique repetiria.
+    if (!product) return router.push(`/produtos/${result.data.id}`);
+    saved.current = result.data.updated_at;
     setPending(false);
-    if (!result.ok) return setMessage({ text: result.message, failed: true });
-    if (product) setMessage({ text: "Alterações salvas.", failed: false });
-    else router.push(`/produtos/${result.data.id}`);
+    setMessage({ text: "Alterações salvas.", failed: false });
     router.refresh();
   }
 
@@ -98,12 +113,17 @@ export function ProductForm({ categories, product }: Props) {
       <input
         id="product_url"
         name="product_url"
-        type="url"
+        inputMode="url"
         defaultValue={product?.product_url}
-        maxLength={2048}
+        maxLength={4000}
         placeholder="https://"
+        aria-describedby="product-url-hint"
         required
       />
+      <p className="hint" id="product-url-hint">
+        O endereço completo da página do anúncio. Pode colar o texto que o aplicativo copia: o
+        endereço é retirado dele.
+      </p>
 
       <div className="columns">
         <div>
@@ -163,9 +183,9 @@ export function ProductForm({ categories, product }: Props) {
           {message.text}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Salvando…" : product ? "Salvar alterações" : "Cadastrar produto"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

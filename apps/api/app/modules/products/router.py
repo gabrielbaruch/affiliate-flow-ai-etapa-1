@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Annotated
 
@@ -21,8 +22,12 @@ router = APIRouter(tags=["products"], dependencies=[Depends(require_admin)])
 PriceFilter = Annotated[Decimal | None, Query(ge=0, le=Decimal("9999999.99"))]
 
 
-def _out(product: Product) -> ProductOut:
-    computed = {"score": service.score_of(product), "pending": service.pending_fields(product)}
+def _out(product: Product, similar: Sequence[Product] = ()) -> ProductOut:
+    computed = {
+        "score": service.score_of(product),
+        "pending": service.pending_fields(product),
+        "similar": similar,
+    }
     return ProductOut.model_validate(
         {f: getattr(product, f) for f in ProductOut.model_fields if f not in computed} | computed,
         from_attributes=True,
@@ -70,7 +75,8 @@ def create_product(payload: ProductCreate, db: DbSession, admin: CurrentAdmin):
 
 @router.get("/products/{product_id}", response_model=ProductOut)
 def get_product(product_id: uuid.UUID, db: DbSession):
-    return _out(service.get_product(db, product_id))
+    product = service.get_product(db, product_id)
+    return _out(product, service.similar_products(db, product))
 
 
 @router.patch("/products/{product_id}", response_model=ProductOut)

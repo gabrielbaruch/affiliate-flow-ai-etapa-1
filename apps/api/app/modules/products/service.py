@@ -155,6 +155,25 @@ def get_product(db: Session, product_id: uuid.UUID) -> Product:
     return product
 
 
+def similar_products(db: Session, product: Product) -> list[Product]:
+    """O mesmo produto pode estar em um anúncio e no catálogo, com códigos diferentes."""
+    if product.deleted_at is not None:
+        return []
+    return list(
+        db.scalars(
+            select(Product)
+            .where(
+                Product.id != product.id,
+                Product.platform == product.platform,
+                func.lower(Product.name) == func.lower(product.name),
+                Product.deleted_at.is_(None),
+            )
+            .order_by(Product.created_at)
+            .limit(5)
+        )
+    )
+
+
 def get_active_product(db: Session, product_id: uuid.UUID, *, lock: bool = False) -> Product:
     query = select(Product).where(Product.id == product_id, Product.deleted_at.is_(None))
     product = db.scalar(query.with_for_update() if lock else query)
@@ -285,7 +304,12 @@ def update_product(
     db: Session, actor: AdminUser, product_id: uuid.UUID, data: ProductUpdate
 ) -> Product:
     product = get_active_product(db, product_id, lock=True)
-    values = data.model_dump(exclude_unset=True)
+    if data.base_updated_at and data.base_updated_at != product.updated_at:
+        raise ConflictError(
+            "Este produto foi alterado em outra aba ou tela. Recarregue a página para ver a"
+            " versão atual antes de salvar."
+        )
+    values = data.model_dump(exclude_unset=True, exclude={"base_updated_at"})
     for field in values.keys() & set(OPTIONAL_TEXTS):
         values[field] = values[field] or None
     if "features" in values:

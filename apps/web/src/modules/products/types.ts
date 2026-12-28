@@ -65,7 +65,9 @@ export type Product = {
   pending: string[];
   notes: string | null;
   created_at: string;
+  updated_at: string;
   deleted_at: string | null;
+  similar: { id: string; name: string }[];
   links: AffiliateLink[];
   media: Media[];
   score: { value: string | null; missing: string[]; factors: ScoreFactor[] };

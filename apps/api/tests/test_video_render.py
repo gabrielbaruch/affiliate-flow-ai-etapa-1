@@ -4,7 +4,10 @@ O arquivo é conferido com o PyAV, que traz as próprias bibliotecas de vídeo e
 participa da geração. Toda a mídia vem de tests/samples.py.
 """
 
+import dataclasses
 import hashlib
+import itertools
+import threading
 import time
 import uuid
 from io import BytesIO
@@ -16,7 +19,7 @@ from celery.contrib.testing.worker import start_worker
 from sqlalchemy import text
 
 from app.core import ffmpeg
-from app.modules.video import jobs
+from app.modules.video import jobs, renderer
 from app.modules.video.templates import TEMPLATES
 from app.worker.celery_app import celery_app
 from tests.samples import clip, photo, tone
@@ -292,3 +295,82 @@ def test_playlist_disguised_as_video_cannot_open_other_files(tmp_path):
     playlist.write_text(f"#EXTM3U\n#EXTINF:1,\n{secret}\n")
     with pytest.raises(ffmpeg.FfmpegError):
         ffmpeg.stream_duration_ms(playlist, "video/mp4", "a")
+
+
+def moving_input(tmp_path, scenes=4):
+    path = tmp_path / "foto"
+    path.write_bytes(photo())
+    source = renderer.Source(path, "image", "image/jpeg")
+    transitions = ("cut", "slide_left", "cut", "zoom")
+    return renderer.RenderInput(
+        template=next(iter(TEMPLATES.values())),
+        dynamic=True,
+        caption_words=True,
+        effects=True,
+        scenes=[
+            renderer.SceneInput(
+                frames=40, source=source, text=f"Cena {n}", caption="Bateria de 20 horas",
+                transition=transitions[n],
+            )
+            for n in range(scenes)
+        ],
+    )  # fmt: skip
+
+
+def test_scenes_side_by_side_give_the_same_video(tmp_path):
+    data, videos = moving_input(tmp_path), []
+    for parallel in (1, 3):
+        folder = tmp_path / str(parallel)
+        folder.mkdir()
+        seen = []
+        path, result = renderer.render(
+            data, renderer.PROFILES["preview"], folder, seen.append, parallel
+        )
+        assert result.duration_ms == 160 * 1000 // 30
+        assert seen == sorted(seen)
+        videos.append(frames(path.read_bytes()))
+    first, second = videos
+    assert [pts for pts, _ in first] == [pts for pts, _ in second]
+    assert len(first) == 160
+    steps = {b - a for a, b in itertools.pairwise(pts for pts, _ in first)}
+    assert len(steps) == 1
+    for (_, one), (_, other) in zip(first, second, strict=True):
+        difference = one.to_ndarray(format="gray").astype(int) - other.to_ndarray(format="gray")
+        assert abs(difference).mean() < 1
+
+
+@pytest.mark.parametrize("parallel", [1, 3])
+def test_stopping_ends_every_scene(tmp_path, parallel):
+    class Stopped(Exception):
+        pass
+
+    def stop(percent):
+        if percent:
+            raise Stopped
+
+    data = dataclasses.replace(moving_input(tmp_path), scenes=[
+        dataclasses.replace(scene, frames=600) for scene in moving_input(tmp_path).scenes
+    ])  # fmt: skip
+    start = time.monotonic()
+    with pytest.raises(Stopped):
+        renderer.render(data, renderer.PROFILES["export"], tmp_path, stop, parallel)
+    assert time.monotonic() - start < 30
+    assert not [t for t in threading.enumerate() if t.name.startswith("ThreadPoolExecutor")]
+
+
+def test_a_broken_scene_names_itself(tmp_path):
+    data = moving_input(tmp_path)
+    broken = tmp_path / "quebrada"
+    broken.write_bytes(b"nada")
+    scenes = list(data.scenes)
+    scenes[2] = dataclasses.replace(
+        scenes[2], source=renderer.Source(broken, "image", "image/jpeg")
+    )
+    with pytest.raises(renderer.RenderError, match="Cena 3"):
+        renderer.render(
+            dataclasses.replace(data, scenes=scenes),
+            renderer.PROFILES["preview"],
+            tmp_path,
+            lambda _: None,
+            3,
+        )

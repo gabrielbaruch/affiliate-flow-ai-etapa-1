@@ -8,7 +8,12 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from urllib.parse import SplitResult, parse_qs, urlsplit
+from typing import Annotated
+from urllib.parse import SplitResult, parse_qs, quote, urlsplit
+
+from pydantic import AfterValidator
+
+from app.core.types import CleanText
 
 MAX_URL_LENGTH = 2048
 
@@ -44,11 +49,56 @@ def check_url(url: str) -> None:
     _parse(url)
 
 
+# As versões para celular mostram as mesmas páginas.
+MOBILE_HOSTS = {
+    "m.shopee.com.br": "shopee.com.br",
+    "m.mercadolivre.com.br": "www.mercadolivre.com.br",
+    "produto.m.mercadolivre.com.br": "produto.mercadolivre.com.br",
+}
+# Links do botão "compartilhar" do aplicativo: levam ao anúncio, mas não dizem qual é.
+SHARE_HOSTS = {"br.shp.ee", "shp.ee"}
+STORE_ADDRESS = (
+    r"(?<![\w@/.-])(?:[\w-]+\.)*"
+    r"(?:shopee\.com\.br|shp\.ee|shope\.ee|mercadolivre\.com(?:\.br)?|meli\.la)/\S+"
+)
+
+
+def clean_url(text: str) -> str:
+    """Tira o endereço de dentro do texto copiado e o deixa na forma que o cadastro usa.
+
+    Só arruma a escrita; quem decide se o endereço é aceito são as regras abaixo.
+    """
+    found = re.search(r"https?://\S+", text, re.IGNORECASE)
+    found = found or re.search(STORE_ADDRESS, text, re.IGNORECASE)
+    if not found:
+        return text
+    # O ponto ou a vírgula no fim pertence à frase, não ao endereço.
+    url = found[0].rstrip(".,;)")
+    if not re.match(r"https?://", url, re.IGNORECASE):
+        url = f"https://{url}"
+    # Letras com acento viram a forma com %; o que já está nela não muda.
+    url = "".join(quote(char) if ord(char) > 126 else char for char in url)
+    scheme, _, rest = url.partition("://")
+    host, slash, path = rest.partition("/")
+    host = host.lower()
+    known = host in SHARE_HOSTS or any(
+        host == name or host.endswith(f".{name}")
+        for rules in RULES.values()
+        for name in rules.hosts
+    )
+    if known:
+        scheme = "https"
+    return f"{scheme.lower()}://{MOBILE_HOSTS.get(host, host)}{slash}{path}"
+
+
+StoreUrl = Annotated[CleanText, AfterValidator(clean_url)]
+
+
 def _shopee_product(parts: SplitResult) -> str | None:
     if parts.hostname not in {"shopee.com.br", "www.shopee.com.br"}:
         return None
     match = re.search(r"-i\.(\d+)\.(\d+)/?$", parts.path) or re.fullmatch(
-        r"/product/(\d+)/(\d+)/?", parts.path
+        r"(?:/universal-link)?/(?:product|opaanlp)/(\d+)/(\d+)/?", parts.path
     )
     return f"{match[1]}.{match[2]}" if match else None
 
@@ -59,7 +109,8 @@ def _mercado_livre_product(parts: SplitResult) -> str | None:
         return f"MLB{match[1]}" if match else None
     if parts.hostname in {"www.mercadolivre.com.br", "mercadolivre.com.br"}:
         # Página de catálogo (/p/) e de produto do vendedor (/up/) têm numeração própria.
-        match = re.search(r"/(?:p/(MLB\d+)|up/(MLBU\d+))/?$", parts.path)
+        # Depois do código podem vir abas da mesma página, como a de vendedores (/s).
+        match = re.search(r"/(?:p/(MLB\d+)|up/(MLBU\d+))(?:/|$)", parts.path)
         return (f"p/{match[1]}" if match[1] else match[2]) if match else None
     return None
 
@@ -115,10 +166,25 @@ RULES = {
 }
 
 
+def _explain_short_link(parts: SplitResult) -> None:
+    if parts.hostname in SHARE_HOSTS:
+        raise InvalidUrlError(
+            "Este link curto do aplicativo da Shopee não diz qual é o produto. Abra-o no"
+            " navegador e copie o endereço completo da página do anúncio."
+        )
+
+
 def product_external_id(platform: Platform, url: str) -> str:
     """Valida a URL do produto e devolve o identificador que ela contém."""
     rules = RULES[platform]
-    external_id = rules.product_id(_parse(url))
+    parts = _parse(url)
+    _explain_short_link(parts)
+    external_id = rules.product_id(parts)
+    if external_id is None and rules.is_affiliate(parts):
+        raise InvalidUrlError(
+            "Este é um link de afiliado e não diz qual é o produto. Use o endereço completo da"
+            " página do anúncio."
+        )
     if external_id is None:
         raise InvalidUrlError(
             f"Não parece uma página de produto: {rules.label}. Exemplo: {rules.product_example}"
@@ -149,6 +215,7 @@ class RecognizedUrl:
 def recognize_url(url: str) -> RecognizedUrl:
     """Descobre a plataforma e o tipo do endereço só pelo texto, sem abrir a página."""
     parts = _parse(url)
+    _explain_short_link(parts)
     for platform, rules in RULES.items():
         if not any(parts.hostname == h or parts.hostname.endswith(f".{h}") for h in rules.hosts):
             continue

@@ -47,7 +47,8 @@ MESSAGES = {
     "enum": "Valor não aceito.",
     "date_from_datetime_parsing": "Informe uma data válida.",
     "date_parsing": "Informe uma data válida.",
-    "too_long": "O máximo é de {max_length} itens.",
+    "too_long": "O máximo é de {max_length} {unit}.",
+    "too_short": "O mínimo é de {min_length} {unit}.",
     "extra_forbidden": "Campo não aceito.",
     "less_than": "O valor precisa ser menor que {lt}.",
     "float_parsing": "Informe um número válido.",
@@ -133,7 +134,10 @@ class BodyLimitMiddleware:
 def _translate(error: dict) -> str:
     template = MESSAGES.get(error["type"])
     if template:
-        return template.format(**error.get("ctx", {}))
+        ctx = error.get("ctx", {})
+        # O mesmo erro vale para textos ("Value") e para listas.
+        unit = "caracteres" if ctx.get("field_type") == "Value" else "itens"
+        return template.format(**ctx, unit=unit)
     return error["msg"].removeprefix("Value error, ")
 
 

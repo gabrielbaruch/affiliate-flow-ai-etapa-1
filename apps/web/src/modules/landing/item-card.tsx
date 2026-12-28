@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { formatDateOnly, formatPrice } from "@/lib/format";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { ClaimsCheck } from "./claims-check";
 import type { Landing, LandingItem } from "./types";
@@ -157,9 +158,9 @@ export function ItemCard({ item, first, last, busy, onSaved, onMove, onRemove }:
             {message.text}
           </p>
         )}
-        <button type="submit" disabled={pending}>
+        <SubmitButton disabled={pending}>
           {pending ? "Salvando…" : "Salvar produto"}
-        </button>
+        </SubmitButton>
       </form>
     </li>
   );

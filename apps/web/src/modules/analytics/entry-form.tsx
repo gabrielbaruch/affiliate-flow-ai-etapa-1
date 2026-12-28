@@ -7,6 +7,7 @@ import { apiSend } from "@/lib/api-client";
 import { parseDecimal, toInput } from "@/lib/format";
 import { ProductPicker } from "@/modules/products/product-picker";
 import type { Page } from "@/modules/products/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { type Entry, SOURCE_LABELS, type VideoOption } from "./types";
 
@@ -204,9 +205,9 @@ export function EntryForm({ entry, today }: { entry?: Entry; today: string }) {
           {message.text}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Salvando…" : "Salvar registro"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

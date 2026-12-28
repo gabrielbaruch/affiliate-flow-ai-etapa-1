@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 from app.core.types import CleanText
-from app.modules.platforms.rules import Platform
+from app.modules.platforms.rules import Platform, StoreUrl
 
 Label = Annotated[CleanText, StringConstraints(max_length=80)]
 
@@ -13,7 +13,7 @@ Label = Annotated[CleanText, StringConstraints(max_length=80)]
 class AffiliateLinkCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    url: CleanText
+    url: StoreUrl
     label: Label | None = None
     official_confirmed: Literal[True]
 
@@ -21,7 +21,7 @@ class AffiliateLinkCreate(BaseModel):
 class AffiliateLinkUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    url: CleanText | None = None
+    url: StoreUrl | None = None
     label: Label | None = None
     official_confirmed: Literal[True] | None = None
 

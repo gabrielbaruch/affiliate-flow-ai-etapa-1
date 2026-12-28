@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
+import { SubmitButton } from "@/modules/shell/submit-button";
+
 import { CodeField } from "./code-field";
 
 const UNAVAILABLE = "O servidor não respondeu. Tente novamente.";
@@ -89,9 +91,9 @@ export function LoginForm() {
         <CodeField id="code" label="Código do aplicativo autenticador" recovery autoFocus />
         <p className="hint">Sem o celular? Digite um dos códigos de recuperação.</p>
         {alert}
-        <button type="submit" disabled={pending}>
+        <SubmitButton disabled={pending}>
           {pending ? "Conferindo…" : "Entrar"}
-        </button>
+        </SubmitButton>
         <button
           type="button"
           className="secondary"
@@ -121,9 +123,9 @@ export function LoginForm() {
         required
       />
       {alert}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

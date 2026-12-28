@@ -11,6 +11,8 @@ export type StudioStyle = {
   description: string;
   template: string;
   needs: "situation" | "compare" | "clip" | "evidence" | null;
+  estimates: Record<string, number>;
+  silent_estimates: Record<string, number>;
   unavailable_reason: string | null;
 };
 

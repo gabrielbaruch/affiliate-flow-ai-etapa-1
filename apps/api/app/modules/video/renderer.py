@@ -4,9 +4,13 @@ Não conhece banco nem fila. Recebe arquivos locais e grava um arquivo local.
 """
 
 import hashlib
+import math
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from PIL import Image
@@ -44,6 +48,7 @@ TRANSITIONS = {
 }
 TEXT_ENTRY_SECONDS = 0.3
 EFFECT_SECONDS = 0.45
+TO_VIDEO = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
 DEADLINE_SECONDS = 25 * 60
 
 
@@ -53,6 +58,10 @@ class RenderError(Exception):
     def __init__(self, message: str, detail: str = "") -> None:
         super().__init__(message)
         self.detail = detail
+
+
+class _Stopped(Exception):
+    """Outra cena falhou ou a tarefa foi cancelada: esta não precisa terminar."""
 
 
 @dataclass(frozen=True)
@@ -73,10 +82,12 @@ class Profile:
         return round(HEIGHT * self.scale)
 
 
+# Medido com foto real: veryfast e crf 18 dão a qualidade e o tamanho de medium e crf 20, na
+# metade do tempo.
 PROFILES = {
     "preview": Profile("preview", 0.5, "ultrafast", 28, "2M", "4M"),
-    "export": Profile("export", 1, "medium", 20, "8M", "16M"),
-    "export720": Profile("export720", 2 / 3, "medium", 20, "5M", "10M"),
+    "export": Profile("export", 1, "veryfast", 18, "8M", "16M"),
+    "export720": Profile("export720", 2 / 3, "veryfast", 18, "5M", "10M"),
 }
 
 
@@ -181,11 +192,15 @@ class _Renderer:
         profile: Profile,
         folder: Path,
         on_progress: Callable[[int], None],
+        parallel: int,
     ) -> None:
         self.data = data
         self.profile = profile
         self.folder = folder
         self.on_progress = on_progress
+        self.parallel = parallel
+        self.stopped = threading.Event()
+        self.drawn: dict[int, int] = {}
         self.deadline = time.monotonic() + DEADLINE_SECONDS
 
     def _ffmpeg(
@@ -198,6 +213,21 @@ class _Renderer:
             self.on_progress(int(first + (last - first) * done))
 
         self.on_progress(first)
+        return self._run(args, failure, advance)
+
+    def _draw(self, args: list[str], part: int, failure: str) -> None:
+        """Como _ffmpeg, para as linhas de execução das cenas: só anota os quadros prontos."""
+
+        def advance(progress: dict[str, str]) -> None:
+            if self.stopped.is_set():
+                raise _Stopped
+            self.drawn[part] = int(progress.get("frame") or 0)
+
+        self._run(args, failure, advance)
+
+    def _run(
+        self, args: list[str], failure: str, advance: Callable[[dict[str, str]], None]
+    ) -> dict[str, str]:
         try:
             return ffmpeg.run(
                 args, timeout=max(self.deadline - time.monotonic(), 1), on_progress=advance
@@ -306,21 +336,15 @@ class _Renderer:
             self.data.template, scene.caption, scene.seconds, short=self.data.caption_words
         )
 
-    def _last_frame(self, index: int, percent: int) -> Path:
-        """Último quadro da cena anterior, de onde sai a transição."""
-        target = self.folder / f"fim{index - 1}.png"
-        source = ["-sseof", "-0.5", "-i", str(self.folder / f"cena{index - 1}.mp4")]
-        color = "scale=in_color_matrix=bt709:in_range=tv,format=rgb24"
-        self._ffmpeg(
-            [*source, "-vf", color, "-update", "1", str(target)],
-            f"Cena {index}: não foi possível montar a transição.",
-            percent,
-            percent,
-            1,
-        )
-        return target
+    def _entry_frames(self, index: int) -> int:
+        """Quadros do começo da cena em que a anterior ainda aparece."""
+        scene = self.data.scenes[index - 1]
+        if index == 1 or scene.transition == "cut":
+            return 0
+        return math.ceil(min(TRANSITION_SECONDS, scene.seconds / 3) * FPS - 1e-6)
 
-    def _scene(self, index: int, scene: SceneInput, first: int, last: int) -> Path:
+    def _layers(self, index: int, scene: SceneInput) -> tuple[list[str], list[str], str]:
+        """Entradas, filtros e saída da cena inteira, sem fusão nem transição."""
         template, profile = self.data.template, self.profile
         background = template.background.replace("#", "0x")
         inputs: list[str] = []
@@ -381,40 +405,95 @@ class _Renderer:
             for part in self._captions(scene):
                 enable = f":enable='gte(t,{part.start:.4f})*lt(t,{part.end:.4f})'"
                 add_layer(caption_image(template, part.text), enable)
-        entering = index > 1 and scene.transition != "cut"
-        if entering:
-            seconds = min(TRANSITION_SECONDS, scene.seconds / 3)
-            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}"]
-            inputs += ["-i", str(self._last_frame(index, first))]
-            same = f"fps={FPS},format=gbrp,setsar=1,settb=1/{FPS}"
-            steps.append(f"[{layers}:v]{same}[before];[{previous}]{same}[after]")
-            steps.append(
-                f"[before][after]xfade=transition={TRANSITIONS[scene.transition]}"
-                f":duration={seconds:.3f}:offset=0[joined]"
-            )
-            previous, layers = "joined", layers + 1
-            if self.data.disclosure or self.data.simulation:
-                # Os avisos não saem de cena com a imagem anterior.
-                notices = badges_layer(
-                    disclosure=self.data.disclosure, simulation=self.data.simulation
-                )
-                add_layer(notices, f":enable='lt(t,{seconds:.3f})'")
+        return inputs, steps, previous
 
-        finish = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+    def _fade(self, scene: SceneInput) -> str:
+        template = self.data.template
         fade = min(template.fade_seconds, scene.seconds / 4)
-        if fade and not self.data.dynamic:
-            finish = (
-                f"fade=t=in:st=0:d={fade:.3f}:c={background},"
-                f"fade=t=out:st={scene.seconds - fade:.3f}:d={fade:.3f}:c={background},{finish}"
-            )
-        steps.append(f"[{previous}]{finish}[out]")
-        target = self.folder / f"cena{index}.mp4"
-        args = [*inputs, "-filter_complex", ";".join(steps), "-map", "[out]", "-an"]
-        args += ["-frames:v", str(scene.frames), *self._video_args(), str(target)]
-        self._ffmpeg(
-            args, f"Cena {index}: não foi possível montar a imagem.", first, last, scene.frames
+        if not fade or self.data.dynamic:
+            return "null"
+        color = template.background.replace("#", "0x")
+        return (
+            f"fade=t=in:st=0:d={fade:.3f}:c={color},"
+            f"fade=t=out:st={scene.seconds - fade:.3f}:d={fade:.3f}:c={color}"
         )
+
+    def _body(self, index: int) -> None:
+        """A cena, sem os quadros em que ela se mistura com a anterior.
+
+        Esses primeiros quadros ficam guardados sem perdas, na mesma passada, para a transição.
+        """
+        scene = self.data.scenes[index - 1]
+        inputs, steps, last = self._layers(index, scene)
+        entry = self._entry_frames(index)
+        extras: list[str] = []
+        if entry:
+            steps.append(f"[{last}]split[whole][start]")
+            steps.append(f"[start]trim=end_frame={entry},format=gbrp[first]")
+            extras += ["-map", "[first]", "-an", "-c:v", "utvideo"]
+            extras.append(str(self.folder / f"comeco{index}.nut"))
+            last = "whole"
+        cut = f"trim=start_frame={entry},setpts=PTS-STARTPTS"
+        steps.append(f"[{last}]{self._fade(scene)},{cut},{TO_VIDEO}[out]")
+        args = [*inputs, "-filter_complex", ";".join(steps), "-map", "[out]", "-an"]
+        args += ["-frames:v", str(scene.frames - entry), *self._video_args()]
+        args += [str(self.folder / f"cena{index}.mp4"), *extras]
+        self._draw(args, index, f"Cena {index}: não foi possível montar a imagem.")
+
+    def _last_frame(self, index: int) -> Path:
+        target = self.folder / f"fim{index}.bmp"
+        source = ["-sseof", "-0.5", "-i", str(self.folder / f"cena{index}.mp4")]
+        color = "scale=in_color_matrix=bt709:in_range=tv,format=bgr24"
+        failure = f"Cena {index + 1}: não foi possível montar a transição."
+        self._run([*source, "-vf", color, "-update", "1", str(target)], failure, lambda _: None)
         return target
+
+    def _entry(self, index: int) -> None:
+        """Só a transição: do último quadro da cena anterior para o começo desta."""
+        scene = self.data.scenes[index - 1]
+        seconds = min(TRANSITION_SECONDS, scene.seconds / 3)
+        after = self.folder / f"comeco{index}.nut"
+        inputs = ["-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}"]
+        inputs += ["-i", str(self._last_frame(index - 1)), "-i", str(after)]
+        same = f"fps={FPS},format=gbrp,setsar=1,settb=1/{FPS}"
+        steps = [
+            f"[0:v]{same}[before]",
+            f"[1:v]{same}[after]",
+            f"[before][after]xfade=transition={TRANSITIONS[scene.transition]}"
+            f":duration={seconds:.3f}:offset=0[joined]",
+        ]
+        last = "joined"
+        if self.data.disclosure or self.data.simulation:
+            # Os avisos não saem de cena com a imagem anterior.
+            notices = badges_layer(disclosure=self.data.disclosure, simulation=self.data.simulation)
+            inputs += ["-i", str(self._save(notices, f"avisos{index}.png"))]
+            enable = f"enable='lt(t,{seconds:.3f})'"
+            steps.append(f"[joined][2:v]overlay=0:0:format=gbrp:{enable}[noticed]")
+            last = "noticed"
+        steps.append(f"[{last}]{self._fade(scene)},{TO_VIDEO}[out]")
+        args = [*inputs, "-filter_complex", ";".join(steps), "-map", "[out]", "-an"]
+        args += ["-frames:v", str(self._entry_frames(index)), *self._video_args()]
+        args.append(str(self.folder / f"entrada{index}.mp4"))
+        self._draw(args, -index, f"Cena {index}: não foi possível montar a transição.")
+        after.unlink()
+
+    def _together(self, tasks: list[Callable[[], None]]) -> None:
+        """Roda as tarefas lado a lado. O progresso sai daqui, porque quem o recebe usa o banco."""
+        with ThreadPoolExecutor(self.parallel) as pool:
+            futures = [pool.submit(task) for task in tasks]
+            try:
+                while True:
+                    done, waiting = wait(futures, timeout=0.5, return_when=FIRST_EXCEPTION)
+                    for future in futures:
+                        if future in done:
+                            future.result()
+                    if not waiting:
+                        return
+                    self.on_progress(88 * sum(self.drawn.copy().values()) // self.data.frames)
+            except BaseException:
+                self.stopped.set()
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise
 
     def _clip_audio(self, index: int, scene: SceneInput) -> Path | None:
         source = scene.source
@@ -566,17 +645,29 @@ class _Renderer:
         return RenderResult(path.stat().st_size, digest, *size, expected_ms, has_sound)
 
     def render(self) -> tuple[Path, RenderResult]:
-        scenes, done = [], 0
-        for index, scene in enumerate(self.data.scenes, start=1):
-            first = 88 * done // self.data.frames
-            done += scene.frames
-            scenes.append(self._scene(index, scene, first, 88 * done // self.data.frames))
-        joined, has_sound = self._join(scenes)
+        numbers = range(1, len(self.data.scenes) + 1)
+        self.on_progress(0)
+        self._together([partial(self._body, index) for index in numbers])
+        entering = [index for index in numbers if self._entry_frames(index)]
+        self._together([partial(self._entry, index) for index in entering])
+        parts = []
+        for index in numbers:
+            if index in entering:
+                parts.append(self.folder / f"entrada{index}.mp4")
+            parts.append(self.folder / f"cena{index}.mp4")
+        joined, has_sound = self._join(parts)
         return joined, self._verify(joined, has_sound)
 
 
 def render(
-    data: RenderInput, profile: Profile, folder: Path, on_progress: Callable[[int], None]
+    data: RenderInput,
+    profile: Profile,
+    folder: Path,
+    on_progress: Callable[[int], None],
+    parallel: int = 1,
 ) -> tuple[Path, RenderResult]:
-    """folder recebe os arquivos temporários e o resultado; quem chama a apaga depois."""
-    return _Renderer(data, profile, folder, on_progress).render()
+    """folder recebe os arquivos temporários e o resultado; quem chama a apaga depois.
+
+    parallel é quantas cenas são montadas ao mesmo tempo. O resultado não depende dele.
+    """
+    return _Renderer(data, profile, folder, on_progress, parallel).render()

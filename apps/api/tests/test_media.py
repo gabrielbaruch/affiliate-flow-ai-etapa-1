@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -152,13 +153,13 @@ def test_invalid_files_are_refused(api):
         "html": b"<html><script>alert(1)</script></html>",
         "gif": picture("GIF"),
         "truncada": picture()[:400],
-        "pixels": picture("PNG", (6000, 5000)),
+        "pixels": picture("PNG", (8000, 7000)),
         "video_truncado": MP4[: len(MP4) // 2],
         "video_so_assinatura": MP4[:32] + b"\x00" * 200,
         "audio_so_assinatura": b"ID3\x04" + b"\x00" * 200,
         "m4a_sem_som": b"\x00\x00\x00\x18ftypM4A " + MP4[12:],
         "heic": b"\x00\x00\x00\x18ftypheic" + b"\x00" * 50,
-        "imagem_grande": picture() + b"\x00" * (5 * 1024 * 1024),
+        "imagem_grande": picture() + b"\x00" * (50 * 1024 * 1024),
         "video_grande": MP4 + b"\x00" * (50 * 1024 * 1024),
     }
     codes = {name: upload(api, raw).status_code for name, raw in invalid.items()}
@@ -280,3 +281,56 @@ def test_invalid_proofs_are_refused(api, new_client):
     assert send_proof(api, media["id"], b"%PDF-" + b"0" * (7 * 1024 * 1024)).status_code == 413
     assert send_proof(new_client(), media["id"]).status_code == 401
     assert api.get(f"{URL}/{media['id']}").json()["proof_sent_at"] is None
+
+
+def noisy(size, image_format):
+    """Uma imagem que não comprime bem, como uma foto."""
+    image = Image.effect_noise(size, 80).convert("RGB")
+    buffer = BytesIO()
+    image.save(buffer, image_format, **({"quality": 100} if image_format == "JPEG" else {}))
+    return buffer.getvalue()
+
+
+def test_phone_photo_is_reduced_instead_of_refused(api):
+    raw = noisy((5712, 4284), "JPEG")
+    assert len(raw) > 5 * 1024 * 1024
+    media = upload(api, raw).json()
+    assert (media["width"], media["height"]) == (4096, 3072)
+    stored = api.get(f"{URL}/{media['id']}/file").content
+    assert Image.open(BytesIO(stored)).size == (4096, 3072)
+    assert media["size_bytes"] == len(stored) < len(raw)
+
+
+def test_big_lossless_image_is_stored_smaller(api):
+    media = upload(api, noisy((2000, 1500), "PNG")).json()
+    assert media["content_type"] == "image/jpeg"
+    assert (media["width"], media["height"]) == (2000, 1500)
+
+
+def test_iphone_photo_is_converted(api):
+    raw = (Path(__file__).parent / "files" / "foto.heic").read_bytes()
+    media = upload(api, raw).json()
+    assert (media["kind"], media["content_type"]) == ("image", "image/jpeg")
+    assert (media["width"], media["height"]) == (640, 480)
+    stored = Image.open(BytesIO(api.get(f"{URL}/{media['id']}/file").content)).convert("RGB")
+    expected = {(80, 60): (242, 182, 50), (400, 300): (11, 99, 82)}
+    for place, color in expected.items():
+        pairs = zip(stored.getpixel(place), color, strict=True)
+        assert max(abs(a - b) for a, b in pairs) <= 12
+    assert upload(api, raw[:300]).status_code == 422
+
+
+def test_browser_keeps_the_image_but_always_asks(api):
+    media = upload(api).json()
+    for size in ("thumb", "full"):
+        path = f"{URL}/{media['id']}/file?size={size}"
+        first = api.get(path)
+        assert first.headers["cache-control"] == "private, no-cache"
+        again = {"If-None-Match": first.headers["etag"]}
+        second = api.get(path, headers=again)
+        assert (second.status_code, second.content) == (304, b"")
+        assert api.get(path, headers={"If-None-Match": '"outra"'}).status_code == 200
+    api.delete(f"{URL}/{media['id']}")
+    assert api.get(path, headers=again).status_code == 404
+    api.post("/api/v1/auth/logout")
+    assert api.get(path, headers=again).status_code == 401

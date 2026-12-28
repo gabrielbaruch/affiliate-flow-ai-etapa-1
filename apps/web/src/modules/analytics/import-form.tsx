@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { formatMetric } from "./format";
 import { PreviewTable } from "./preview-table";
@@ -89,9 +90,9 @@ export function ImportForm() {
           }}
           required
         />
-        <button type="submit" disabled={pending}>
+        <SubmitButton disabled={pending}>
           {pending && !preview ? "Conferindo…" : "Ver prévia"}
-        </button>
+        </SubmitButton>
       </form>
       {error && (
         <p className="form-error" role="alert">

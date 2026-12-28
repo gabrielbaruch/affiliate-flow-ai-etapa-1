@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { PreviewTable } from "./preview-table";
 import { type Batch, type ProductPreview, ROW_STATUS, type RowStatus } from "./types";
@@ -130,9 +131,9 @@ export function ImportForm() {
             </p>
           </>
         )}
-        <button type="submit" disabled={pending}>
+        <SubmitButton disabled={pending}>
           {pending && !preview ? "Conferindo…" : "Ver prévia"}
-        </button>
+        </SubmitButton>
       </form>
       {error && (
         <p className="form-error" role="alert">

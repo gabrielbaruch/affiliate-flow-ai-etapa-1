@@ -12,6 +12,9 @@ EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
 FROM deps AS build
+# Vale só na compilação: "true" quando não há Nginx para repassar /api.
+ARG PROXY_API=false
+ENV PROXY_API=$PROXY_API API_INTERNAL_URL=http://api:8000
 COPY --chown=node:node . .
 RUN npm run build
 

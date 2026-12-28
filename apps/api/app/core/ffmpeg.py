@@ -15,6 +15,7 @@ DETAIL_CHARS = 2000
 DEMUXERS = {
     "video/mp4": "mov",
     "video/quicktime": "mov",
+    "image/heic": "mov",
     "video/webm": "matroska",
     "audio/mp4": "mov",
     "audio/mpeg": "mp3",
@@ -103,6 +104,17 @@ def has_audio(path: Path, content_type: str) -> bool:
         return stream_duration_ms(path, content_type, "a") > 0
     except FfmpegError:
         return False
+
+
+def photo_ppm(path: Path, *, limit_bytes: int) -> Path:
+    """Decodifica uma foto HEIC, formato padrão do iPhone, já na posição certa.
+
+    limit_bytes para a gravação: uma imagem enorme não ocupa o disco inteiro.
+    """
+    target = path.with_suffix(".ppm")
+    args = [*source_args(path, "image/heic"), "-frames:v", "1", "-fs", str(limit_bytes)]
+    run([*args, str(target)], timeout=60)
+    return target
 
 
 def first_frame_png(path: Path, content_type: str) -> bytes:

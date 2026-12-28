@@ -1,6 +1,6 @@
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -13,6 +13,7 @@ from app.modules.auth.models import AdminUser
 from app.modules.content.brief import build_brief
 from app.modules.content.claims import Issue, find_issues
 from app.modules.content.models import Content, ContentVersion
+from app.modules.content.providers.templates import starter_caption
 from app.modules.history.service import Action, EntityType, diff, record
 from app.modules.posts.models import PostDraft
 from app.modules.posts.networks import NETWORKS, Network, published_text, text_length
@@ -228,6 +229,46 @@ def _search_text(values: dict, product_name: str) -> str:
     return fold(" ".join(parts))
 
 
+def _reject_repeated(db: Session, data: PostCreate) -> None:
+    networks = db.scalars(
+        select(PostDraft.network)
+        .where(
+            PostDraft.video_job_id == data.video_job_id,
+            PostDraft.network.in_(data.networks),
+            PostDraft.deleted_at.is_(None),
+        )
+        .distinct()
+    )
+    if labels := sorted(NETWORKS[Network(network)].label for network in networks):
+        raise FieldError("allow_repeated", f"Este vídeo já tem rascunho para {' e '.join(labels)}.")
+
+
+def _starter_text(
+    db: Session, product_id: uuid.UUID, job_id: uuid.UUID | None
+) -> tuple[str, list[str]]:
+    """Legenda feita dos dados do produto, com o nome e o preço como o vídeo os usa."""
+    product = db.scalar(
+        select(Product)
+        .where(Product.id == product_id)
+        .options(joinedload(Product.category))
+        .execution_options(populate_existing=True)
+    )
+    brief = build_brief(product)
+    job = db.get(VideoJob, job_id) if job_id else None
+    studio = (db.get(Video, job.video_id).studio if job else None) or {}
+    inputs = studio.get("inputs") or {}
+    options = {
+        "include_price": bool(inputs.get("include_price")),
+        "index": job_id.int % 1000 if job_id else 0,
+    }
+    short = replace(brief, name=inputs.get("name") or brief.name)
+    caption, hashtags = starter_caption(short, **options)
+    if find_issues({"caption": caption}, hashtags, brief.facts):
+        # O nome curto traz algo que o cadastro não sustenta: usa o do cadastro.
+        caption, hashtags = starter_caption(brief, **options)
+    return caption, hashtags
+
+
 def create_posts(db: Session, actor: AdminUser, data: PostCreate) -> list[uuid.UUID]:
     product = get_active_product(db, data.product_id, lock=True)
     _check_references(db, product.id, data.video_job_id, data.link_id)
@@ -248,12 +289,17 @@ def create_posts(db: Session, actor: AdminUser, data: PostCreate) -> list[uuid.U
         )
         if version is None:
             raise FieldError("content_id", "Conteúdo não encontrado neste produto.")
+    if data.video_job_id and not data.allow_repeated:
+        _reject_repeated(db, data)
+    caption, hashtags = (version.caption, version.hashtags) if version else ("", [])
+    if version is None and data.write_caption:
+        caption, hashtags = _starter_text(db, product.id, data.video_job_id)
     values = {
         "title": version.title if version else product.name,
         "video_job_id": data.video_job_id,
         "link_id": data.link_id,
-        "caption": version.caption if version else "",
-        "hashtags": version.hashtags if version else [],
+        "caption": caption,
+        "hashtags": hashtags,
     }
     created = []
     for network in sorted(data.networks):

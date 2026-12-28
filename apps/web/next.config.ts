@@ -11,9 +11,9 @@ const nextConfig: NextConfig = {
   watchOptions: development ? { pollIntervalMs: 1000 } : undefined,
   // Mesmo limite do envio de mídia na API; o padrão do Next.js corta o arquivo em 10 MB.
   experimental: { proxyClientMaxBodySize: "51mb" },
-  // Em desenvolvimento o Next.js repassa /api. Em produção quem faz isso é o Nginx.
+  // Neste computador o Next.js repassa /api. Na VPS e na ponte quem faz isso é o Nginx.
   async rewrites() {
-    if (!development) return [];
+    if (!development && process.env.PROXY_API !== "true") return [];
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },
   async headers() {

@@ -2,6 +2,7 @@
 
 import errno
 import logging
+import os
 import shutil
 import tempfile
 import time
@@ -377,6 +378,11 @@ def run_job(db: Session, job_id: uuid.UUID) -> None:
             job_path(job_id).unlink(missing_ok=True)
 
 
+def _parallel_scenes() -> int:
+    """Cada cena já usa mais de um núcleo: além de três, o ganho some e a memória cresce."""
+    return get_settings().render_parallel or min(os.process_cpu_count() or 1, 3)
+
+
 def _render_to_storage(
     db: Session, job_id: uuid.UUID, on_progress
 ) -> tuple[RenderResult, list | None]:
@@ -395,7 +401,7 @@ def _render_to_storage(
         db.commit()
         small = job.kind == JobKind.EXPORT and spec.resolution == 720
         profile = PROFILES["export720" if small else job.kind]
-        rendered, result = render(data, profile, folder, on_progress)
+        rendered, result = render(data, profile, folder, on_progress, _parallel_scenes())
         target = job_path(job_id)
         partial = target.with_suffix(".part")
         try:

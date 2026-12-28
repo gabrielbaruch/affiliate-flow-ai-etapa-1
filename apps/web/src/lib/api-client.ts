@@ -43,6 +43,8 @@ const FIELD_LABELS: Record<string, string> = {
   link_id: "Link de afiliado",
   media_id: "Imagem",
   networks: "Redes",
+  allow_repeated: "Repetido",
+  target_seconds: "Duração",
   note: "Observação",
   intro: "Apresentação",
   description: "Descrição",

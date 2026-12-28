@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import type { Post } from "@/modules/posts/types";
 import Link from "@/modules/shell/link";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { NO_OPTIONS, TikTokOptions } from "./tiktok-options";
 import { type Creator, type Mode, MODES, type NetworkSetting, type Publication } from "./types";
@@ -206,7 +207,7 @@ export function PublishForm({ post, setting }: Props) {
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending || !confirmed || !account || incomplete}>
+      <SubmitButton disabled={pending || !confirmed || !account || incomplete}>
         {pending
           ? "Registrando…"
           : later
@@ -214,7 +215,7 @@ export function PublishForm({ post, setting }: Props) {
             : tiktok && mode === "draft"
               ? "Enviar rascunho ao TikTok"
               : "Publicar agora"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

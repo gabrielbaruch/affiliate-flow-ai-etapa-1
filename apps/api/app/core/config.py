@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Vídeos gerados: o worker grava e a API lê. É um volume do Docker.
     video_dir: Path = Path("/srv/videos")
 
+    # Cenas de um vídeo montadas ao mesmo tempo. Zero escolhe pelo número de núcleos.
+    render_parallel: int = Field(default=0, ge=0, le=8)
+
     # Serviço local de narração. Vazio desliga a voz; o resto continua funcionando.
     voice_url: str = ""
 

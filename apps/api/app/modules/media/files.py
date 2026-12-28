@@ -12,11 +12,18 @@ from PIL import Image, ImageOps
 from app.core import ffmpeg
 from app.core.errors import FieldError
 
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_AV_BYTES = 50 * 1024 * 1024
+MAX_IMAGE_BYTES = MAX_AV_BYTES
+MAX_PROOF_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = ffmpeg.MAX_PIXELS
+# Fotos de celular são reduzidas a este lado: sobra para o vídeo, mesmo com aproximação.
+MAX_IMAGE_PIXELS = 50_000_000
+STORED_SIDE = 4096
+# Acima disso, um PNG sem perdas vira JPEG ou WebP para não encher o banco.
+MAX_LOSSLESS_BYTES = 5 * 1024 * 1024
 THUMBNAIL_SIZE = (320, 320)
 FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
-MAX_AV_BYTES = 50 * 1024 * 1024
+HEIC_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"mif1", b"msf1"}
 
 
 @dataclass(frozen=True)
@@ -54,6 +61,8 @@ def _detect_audio_video(raw: bytes) -> tuple[str, str] | None:
 def process_file(raw: bytes) -> ProcessedFile:
     if not raw:
         raise FieldError("file", "O arquivo está vazio.")
+    if raw[4:8] == b"ftyp" and raw[8:12] in HEIC_BRANDS:
+        return _process_heic(raw)
     detected = _detect_audio_video(raw)
     if detected is None:
         return _process_image(raw)
@@ -87,9 +96,9 @@ def inspect_audio_video(raw: bytes, kind: str, content_type: str) -> ProcessedFi
 
 
 def process_proof(raw: bytes) -> tuple[bytes, str]:
+    if len(raw) > MAX_PROOF_BYTES:
+        raise FieldError("file", "O arquivo passa de 5 MB.")
     if raw.startswith(b"%PDF-"):
-        if len(raw) > MAX_IMAGE_BYTES:
-            raise FieldError("file", "O arquivo passa de 5 MB.")
         return raw, "application/pdf"
     if not raw:
         raise FieldError("file", "O arquivo está vazio.")
@@ -105,33 +114,57 @@ def _thumbnail(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def _process_image(raw: bytes) -> ProcessedFile:
-    """Decodifica e regrava a imagem: descarta metadados (como GPS) e conteúdo escondido."""
+def _process_heic(raw: bytes) -> ProcessedFile:
     if len(raw) > MAX_IMAGE_BYTES:
-        raise FieldError("file", "A imagem passa de 5 MB.")
+        raise FieldError("file", "A imagem passa de 50 MB.")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "foto.heic"
+        path.write_bytes(raw)
+        try:
+            target = ffmpeg.photo_ppm(path, limit_bytes=3 * MAX_IMAGE_PIXELS + 1024)
+            raw = target.read_bytes()
+        except (ffmpeg.FfmpegError, OSError) as exc:
+            raise FieldError("file", "Formato não aceito ou arquivo danificado.") from exc
+    return _decode_image(raw, ["PPM"])
+
+
+def _process_image(raw: bytes) -> ProcessedFile:
+    if len(raw) > MAX_IMAGE_BYTES:
+        raise FieldError("file", "A imagem passa de 50 MB.")
+    return _decode_image(raw, list(FORMATS))
+
+
+def _decode_image(raw: bytes, formats: list[str]) -> ProcessedFile:
+    """Decodifica e regrava a imagem: descarta metadados (como GPS) e conteúdo escondido."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", Image.DecompressionBombWarning)
-            source = Image.open(BytesIO(raw), formats=list(FORMATS))
-        image_format = source.format
-        too_large = source.width * source.height > MAX_PIXELS
+            source = Image.open(BytesIO(raw), formats=formats)
+        image_format = "JPEG" if source.format == "PPM" else source.format
+        # Em JPEG, reduz já na leitura: fotos de 200 megapixels não ocupam a memória inteira.
+        source.draft("RGB", (STORED_SIDE, STORED_SIDE))
+        too_large = source.width * source.height > MAX_IMAGE_PIXELS
         if not too_large:
             image = ImageOps.exif_transpose(source)
             image = image.convert("RGBA" if image.has_transparency_data else "RGB")
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         raise FieldError("file", "Formato não aceito ou arquivo danificado.") from exc
     if too_large:
-        raise FieldError("file", "A imagem passa de 25 megapixels.")
+        raise FieldError("file", "A imagem passa de 50 megapixels.")
 
     image.info.clear()
-    content = BytesIO()
-    options = {} if image_format == "PNG" else {"quality": 90}
-    image.save(content, image_format, **options)
+    image.thumbnail((STORED_SIDE, STORED_SIDE), Image.Resampling.LANCZOS)
+    content = _encoded(image, image_format)
+    if image_format == "PNG" and len(content) > MAX_LOSSLESS_BYTES:
+        image_format = "WEBP" if image.mode == "RGBA" else "JPEG"
+        content = _encoded(image, image_format)
     return ProcessedFile(
-        "image",
-        content.getvalue(),
-        FORMATS[image_format],
-        _thumbnail(image),
-        image.width,
-        image.height,
+        "image", content, FORMATS[image_format], _thumbnail(image), image.width, image.height
     )
+
+
+def _encoded(image: Image.Image, image_format: str) -> bytes:
+    buffer = BytesIO()
+    options = {} if image_format == "PNG" else {"quality": 90}
+    image.save(buffer, image_format, **options)
+    return buffer.getvalue()

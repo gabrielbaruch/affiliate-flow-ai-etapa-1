@@ -43,6 +43,10 @@ class PostCreate(_Strict):
     content_id: uuid.UUID | None = None
     video_job_id: uuid.UUID | None = None
     link_id: uuid.UUID | None = None
+    # Sem conteúdo escolhido, começa com uma legenda feita dos dados do produto.
+    write_caption: bool = False
+    # Confirma um segundo rascunho do mesmo vídeo na mesma rede.
+    allow_repeated: bool = False
 
 
 class PostUpdate(_Strict):

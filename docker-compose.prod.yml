@@ -142,7 +142,10 @@ services:
   worker:
     <<: [*hardening, *api-image]
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=1", "--beat", "--schedule=/tmp/celerybeat-schedule", "--hostname=worker@%h"]
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # Cabe nos limites de memória e processador abaixo.
+      RENDER_PARALLEL: ${RENDER_PARALLEL:-1}
     # Os temporários da renderização ficam em disco, porque são grandes.
     volumes:
       - video_files:/srv/videos

@@ -74,10 +74,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 | Trocar a senha e encerrar as sessões | `docker compose exec api python -m app.cli reset-password` |
 | Desligar a verificação em duas etapas, se perdeu o celular e os códigos | `docker compose exec api python -m app.cli disable-2fa` |
 | Abrir o banco | `docker compose exec postgres psql -U postgres -d affiliate_flow` |
-| Aplicar alterações no worker | `docker compose restart worker` |
-| Atualizar após mudar dependências ou configuração | `docker compose up -d --build --wait` |
+| Aplicar uma versão nova ou qualquer mudança nos arquivos | `docker compose up -d --build --wait` |
 
-API e frontend recarregam sozinhos ao salvar arquivos em `apps/api/app` e `apps/web/src`.
+O sistema roda compilado, que é mais rápido. Só para quem altera o código, este comando faz API e telas recarregarem ao salvar; o worker precisa de `docker compose restart worker`:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+```
 
 **Apaga todos os dados**, inclusive o administrador:
 

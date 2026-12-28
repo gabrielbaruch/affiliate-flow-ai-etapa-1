@@ -8,6 +8,7 @@ import { formatSeconds } from "@/lib/format";
 import type { Media } from "@/modules/media/types";
 import type { VoiceStatus } from "@/modules/studio/types";
 import { VoiceField } from "@/modules/studio/voice-field";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { AudioField } from "./audio-field";
 import { RenderPanel } from "./render-panel";
@@ -363,9 +364,9 @@ export function VideoEditor({ video, templates, jobs, voices }: Props) {
             {message.text}
           </p>
         )}
-        <button type="submit" disabled={pending || !(changed || (unconfirmed && confirmed))}>
+        <SubmitButton disabled={pending || !(changed || (unconfirmed && confirmed))}>
           {pending ? "Salvando…" : "Salvar vídeo"}
-        </button>
+        </SubmitButton>
       </form>
       <RenderPanel video={video} initialJobs={jobs} unsaved={changed} />
     </div>

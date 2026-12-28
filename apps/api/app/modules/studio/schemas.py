@@ -56,6 +56,9 @@ class StudioStyle(BaseModel):
     description: str
     template: str
     needs: str | None
+    # Tempo pedido e o que os dados do produto devem render, em segundos.
+    estimates: dict[int, float]
+    silent_estimates: dict[int, float]
     unavailable_reason: str | None
 
 

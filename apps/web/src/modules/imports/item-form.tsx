@@ -8,6 +8,7 @@ import { parseDecimal, toInput } from "@/lib/format";
 import type { Category } from "@/modules/categories/types";
 import { AdFields } from "@/modules/products/ad-fields";
 import { ProductPicker } from "@/modules/products/product-picker";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { ImportItem } from "./types";
 
@@ -77,7 +78,7 @@ export function ItemForm({ item, categories }: Props) {
           <label htmlFor="product_url">URL original (página do produto)</label>
           <input
             id="product_url"
-            type="url"
+            inputMode="url"
             value={productUrl}
             onChange={(event) => setProductUrl(event.target.value)}
             maxLength={2048}
@@ -88,7 +89,7 @@ export function ItemForm({ item, categories }: Props) {
       <label htmlFor="affiliate_url">URL de afiliado</label>
       <input
         id="affiliate_url"
-        type="url"
+        inputMode="url"
         value={affiliateUrl}
         onChange={(event) => setAffiliateUrl(event.target.value)}
         maxLength={2048}
@@ -174,12 +175,12 @@ export function ItemForm({ item, categories }: Props) {
         </p>
       )}
       <div className="row-actions">
-        <button type="submit" value="register" disabled={pending}>
+        <SubmitButton value="register" disabled={pending}>
           {pending ? "Salvando…" : linking ? "Adicionar link ao produto" : "Cadastrar produto"}
-        </button>
-        <button type="submit" value="save" className="secondary" disabled={pending}>
+        </SubmitButton>
+        <SubmitButton value="save" className="secondary" disabled={pending}>
           Salvar e continuar depois
-        </button>
+        </SubmitButton>
       </div>
     </form>
   );

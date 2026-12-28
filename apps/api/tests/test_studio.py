@@ -354,3 +354,14 @@ def test_older_version_can_read_the_videos_after_going_back(api, product, voice,
     finally:
         assert run_alembic("upgrade", "head").returncode == 0
     assert detail(api, new)["spec"]["voice"] is None
+
+
+def test_estimate_is_close_to_what_is_built(api, product):
+    styles = {style["key"]: style for style in analysis(api, product)["styles"]}
+    for target in (15, 30, 60):
+        expected = styles["benefits"]["silent_estimates"][str(target)]
+        assert expected <= target
+        built = studio(api, product, target_seconds=target)["seconds"][0]
+        assert abs(built - expected) <= 1
+    assert styles["benefits"]["silent_estimates"]["60"] < 60
+    assert styles["benefits"]["estimates"]["60"] < 60

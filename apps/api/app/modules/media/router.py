@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, Header, Response, UploadFile, stat
 from app.core.types import Name, Page, PageNumber, PageSize, SearchTerm
 from app.modules.auth.dependencies import CurrentAdmin, DbSession, require_admin
 from app.modules.media import service
-from app.modules.media.files import MAX_AV_BYTES, MAX_IMAGE_BYTES
+from app.modules.media.files import MAX_AV_BYTES, MAX_PROOF_BYTES
 from app.modules.media.schemas import (
     MediaDetail,
     MediaKind,
@@ -104,7 +104,7 @@ def restore_media(media_id: uuid.UUID, db: DbSession, admin: CurrentAdmin):
 )
 def add_license_proof(media_id: uuid.UUID, file: UploadFile, db: DbSession, admin: CurrentAdmin):
     """Guarda o documento da licença: PDF ou imagem. Os anteriores não são apagados."""
-    return service.add_proof(db, admin, media_id, file.file.read(MAX_IMAGE_BYTES + 1))
+    return service.add_proof(db, admin, media_id, file.file.read(MAX_PROOF_BYTES + 1))
 
 
 @router.get("/{media_id}/license-proof")
@@ -127,13 +127,24 @@ def media_file(
     db: DbSession,
     size: Literal["full", "thumb"] = "full",
     range_header: Annotated[str | None, Header(alias="range")] = None,
+    if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
     headers = {"Content-Security-Policy": "default-src 'none'; sandbox"}
+    # O arquivo de uma mídia nunca muda. O navegador guarda a cópia, mas pergunta sempre:
+    # sem sessão, a resposta é 401 e a cópia não é usada.
+    etag = f'"{media_id}-{size}"'
+    fresh = {"Cache-Control": "private, no-cache", "ETag": etag}
+    if if_none_match and etag in if_none_match and range_header is None:
+        service.require_file(db, media_id)
+        return Response(status_code=304, headers=fresh)
     if size == "thumb":
+        headers |= fresh
         content = service.read_file(db, media_id, thumbnail=True)
         return Response(content, media_type="image/webp", headers=headers)
 
     media = service.get_media(db, media_id)
+    if media.kind == "image":
+        headers |= fresh
     headers["Accept-Ranges"] = "bytes"
     match = re.fullmatch(r"bytes=(\d{1,12})-(\d{1,12})?", range_header or "")
     if not match:

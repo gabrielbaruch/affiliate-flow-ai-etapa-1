@@ -62,6 +62,16 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           Produto excluído em {formatDateTime(product.deleted_at)}. Restaure para editar.
         </p>
       )}
+      {product.similar.length > 0 && (
+        <p className="notice">
+          Pode ser repetido: há outro produto com este nome na mesma loja.{" "}
+          {product.similar.map(({ id }, index) => (
+            <Link key={id} href={`/produtos/${id}`}>
+              Abrir o outro{product.similar.length > 1 && ` (${index + 1})`}{" "}
+            </Link>
+          ))}
+        </p>
+      )}
       <div className="detail">
         <div>
           {!product.deleted_at && (

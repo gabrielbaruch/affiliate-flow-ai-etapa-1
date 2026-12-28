@@ -1,4 +1,5 @@
-# Desenvolvimento local. Nada aqui é configuração de produção.
+# Uso normal, neste computador: painel já compilado e código dentro das imagens.
+# Para editar o código com recarga automática, veja docker-compose.dev.yml. Para VPS, docker-compose.prod.yml.
 name: affiliate-flow-ai
 
 # Sem isto, os registros crescem até encher o disco.
@@ -88,24 +89,17 @@ services:
       <<: *api-env
       DB_USER: affiliate_owner
       DB_PASSWORD: ${DB_OWNER_PASSWORD:?rode scripts/setup.ps1 para criar o .env}
-    volumes:
-      - ./apps/api/app:/srv/app:ro
-      - ./apps/api/alembic:/srv/alembic
     depends_on:
       postgres: { condition: service_healthy }
     networks: [backend]
 
   api:
     <<: *api-image
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       <<: [*api-env, *social-env]
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
-      # Pastas do Windows montadas no Docker não emitem eventos de alteração.
-      WATCHFILES_FORCE_POLLING: "true"
     volumes:
-      - ./apps/api/app:/srv/app:ro
-      - ./apps/api/alembic:/srv/alembic:ro
       - video_files:/srv/videos
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
@@ -132,8 +126,9 @@ services:
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=2", "--beat", "--schedule=/tmp/celerybeat-schedule", "--hostname=worker@%h"]
     environment:
       <<: *api-env
+      # Cenas montadas ao mesmo tempo. 0: até 3, conforme o processador.
+      RENDER_PARALLEL: ${RENDER_PARALLEL:-0}
     volumes:
-      - ./apps/api/app:/srv/app:ro
       - video_files:/srv/videos
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -158,7 +153,6 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - ./apps/api/app:/srv/app:ro
       - video_files:/srv/videos:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -183,8 +177,6 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    volumes:
-      - ./apps/api/app:/srv/app:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/saude', timeout=3)"]
       interval: 30s
@@ -220,14 +212,15 @@ services:
     logging: *logging
 
   web:
-    image: affiliate-flow-web:dev
+    image: affiliate-flow-web:local
     build:
       context: ./apps/web
-      target: dev
+      target: production
+      args:
+        # Sem o Nginx na frente, é o próprio painel que repassa /api.
+        PROXY_API: "true"
     environment:
       API_INTERNAL_URL: http://api:8000
-    volumes:
-      - ./apps/web/src:/app/src:ro
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
     depends_on:
@@ -238,6 +231,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+      start_interval: 2s
     networks: [frontend]
     restart: unless-stopped
     logging: *logging

@@ -35,6 +35,10 @@ from app.modules.voice.registry import all_providers, all_voices
 NAME_LIMIT = 60
 MIN_EVIDENCE = 20
 MAX_GROUP = 10
+# Medidas da voz local na velocidade padrão, só para estimar antes de gerar a fala.
+SPOKEN_CHARS = 14.5
+SPEECH_PAUSE = 0.7
+TYPICAL_SITUATION = 40
 LABELS = "ABCDEFGHIJ"
 MOVES = ("zoom_in", "pan_left", "detail", "zoom_out", "pan_right", "pan_up")
 TRANSITIONS = ("slide_left", "zoom", "slide_up", "fade")
@@ -68,6 +72,23 @@ def _style_problem(style: Style, features: int, clips: int, others: bool) -> str
     return None
 
 
+def _estimates(style: Style, product: Product, voice: bool) -> dict[int, float]:
+    """Quanto o vídeo deve durar em cada opção de tempo, com o que há no cadastro."""
+    brief, name = build_brief(product), suggest_name(product.name)
+    story = Story(brief, name, situation="x" * TYPICAL_SITUATION, other=brief, other_name=name)
+    beats = write(style, story, 0)
+    if voice:
+        seconds = [
+            max(1, SPEECH_PAUSE + len(beat.caption or beat.text) / SPOKEN_CHARS) for beat in beats
+        ]
+    else:
+        seconds = [reading_seconds(beat.text, beat.caption) for beat in beats]
+    return {
+        target: round(sum(seconds[number] for number in _kept(seconds, beats, target)))
+        for target in DURATIONS
+    }
+
+
 def analyze(db: Session, product_id: uuid.UUID) -> StudioAnalysis:
     product = videos.load_product(db, product_id)
     media = videos.usable_media(db, product.id)
@@ -98,6 +119,8 @@ def analyze(db: Session, product_id: uuid.UUID) -> StudioAnalysis:
                 description=style.description,
                 template=style.template,
                 needs=style.needs,
+                estimates=_estimates(style, product, voice=True),
+                silent_estimates=_estimates(style, product, voice=False),
                 unavailable_reason=_style_problem(style, features, clips, bool(others)),
             )
             for style in STYLES.values()
@@ -137,16 +160,19 @@ class _Pool:
         return round(start, 1)
 
 
-def _choose(spec: VideoSpec, beats: list[Beat], target: int) -> tuple[VideoSpec, list[Beat]]:
+def _kept(seconds: list[float], beats: list[Beat], target: int) -> list[int]:
     """Mantém o essencial e acrescenta o resto, por prioridade, enquanto couber no tempo."""
-    seconds = [scene.seconds for scene in spec.scenes]
     kept = {number for number, beat in enumerate(beats) if beat.priority == 0}
     total = sum(seconds[number] for number in kept)
     for number in sorted(range(len(beats)), key=lambda n: beats[n].priority):
         if number not in kept and total + seconds[number] <= target:
             kept.add(number)
             total += seconds[number]
-    order = sorted(kept)
+    return sorted(kept)
+
+
+def _choose(spec: VideoSpec, beats: list[Beat], target: int) -> tuple[VideoSpec, list[Beat]]:
+    order = _kept([scene.seconds for scene in spec.scenes], beats, target)
     scenes = [spec.scenes[number] for number in order]
     return spec.model_copy(update={"scenes": scenes}), [beats[number] for number in order]
 

@@ -12,8 +12,9 @@ router = APIRouter(prefix="/system", tags=["system"], dependencies=[Depends(requ
 
 
 def _check_worker() -> str:
+    # limit=1: volta na primeira resposta, em vez de esperar o prazo inteiro.
     try:
-        return "ok" if celery_app.control.ping(timeout=1.0) else "error"
+        return "ok" if celery_app.control.ping(timeout=1.0, limit=1) else "error"
     except Exception as exc:
         logger.error("health_falhou item=worker tipo=%s", type(exc).__name__)
         return "error"

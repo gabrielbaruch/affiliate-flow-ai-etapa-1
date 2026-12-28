@@ -1,13 +1,20 @@
 import Link from "@/modules/shell/link";
 
 import { apiGet } from "@/lib/api-server";
+import { toInput } from "@/lib/format";
 import { requireAdmin } from "@/modules/auth/session";
 import type { Page } from "@/modules/products/types";
 import { ActionButton } from "@/modules/shell/action-button";
 import { AppShell } from "@/modules/shell/app-shell";
+import { isShort } from "@/modules/studio/duration";
 import { Versions } from "@/modules/studio/versions";
 import type { VoiceStatus } from "@/modules/studio/types";
-import type { Video, VideoJob, VideoTemplate } from "@/modules/videos/types";
+import {
+  totalSeconds,
+  type Video,
+  type VideoJob,
+  type VideoTemplate,
+} from "@/modules/videos/types";
 import { VideoEditor } from "@/modules/videos/video-editor";
 
 export default async function VideoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -56,6 +63,16 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
         <p className="notice">Vídeo excluído. Restaure para editar ou gerar.</p>
       ) : (
         <>
+          {video.target_seconds !== null &&
+            isShort(totalSeconds(video.spec.scenes), video.target_seconds) && (
+              <p className="notice">
+                Você pediu até {video.target_seconds} segundos e o vídeo ficou com{" "}
+                {toInput(String(totalSeconds(video.spec.scenes)))}: os dados do produto não rendem
+                mais cenas. Acrescente cenas abaixo ou{" "}
+                <Link href={`/produtos/${video.product.id}`}>cadastre mais características</Link> e
+                monte de novo.
+              </p>
+            )}
           <Versions video={video} />
           <VideoEditor
             key={video.id}

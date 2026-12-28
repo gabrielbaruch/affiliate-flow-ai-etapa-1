@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { ProductPicker } from "@/modules/products/product-picker";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { LICENSE_LABELS, type MediaDetail, ORIGIN_LABELS, type ProductRef } from "./types";
 
@@ -53,10 +54,14 @@ export function MediaForm({ media, initialProducts = [] }: Props) {
       for (const { id } of products) form.append("product_ids", id);
       result = await apiSend<MediaDetail>("POST", "/media", form);
     }
+    if (!result.ok) {
+      setPending(false);
+      return setMessage({ text: result.message, failed: true });
+    }
+    // No envio, o botão continua desligado até a próxima tela abrir: outro clique repetiria.
+    if (!media) return router.push(`/midia/${result.data.id}`);
     setPending(false);
-    if (!result.ok) return setMessage({ text: result.message, failed: true });
-    if (media) setMessage({ text: "Alterações salvas.", failed: false });
-    else router.push(`/midia/${result.data.id}`);
+    setMessage({ text: "Alterações salvas.", failed: false });
     router.refresh();
   }
 
@@ -69,13 +74,13 @@ export function MediaForm({ media, initialProducts = [] }: Props) {
             id="file"
             name="file"
             type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/mp4,.m4a,.mov"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/mp4,.m4a,.mov"
             aria-describedby="file-hint"
             required
           />
           <p className="hint" id="file-hint">
-            Imagem JPEG, PNG ou WebP até 5 MB. Vídeo MP4, MOV ou WebM e áudio MP3, WAV ou M4A até 50
-            MB. Vídeos e áudios mantêm os metadados do arquivo, que podem incluir a localização.
+            Foto JPEG, PNG, WebP ou HEIC (iPhone), vídeo MP4, MOV ou WebM e áudio MP3, WAV ou M4A,
+            até 50 MB. Fotos muito grandes são reduzidas. Vídeos e áudios mantêm os metadados do arquivo, que podem incluir a localização.
           </p>
         </>
       )}
@@ -200,9 +205,9 @@ export function MediaForm({ media, initialProducts = [] }: Props) {
           {message.text}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Salvando…" : media ? "Salvar alterações" : "Enviar mídia"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

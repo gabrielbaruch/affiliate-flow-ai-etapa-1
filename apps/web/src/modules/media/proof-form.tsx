@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { MediaDetail } from "./types";
 
@@ -65,9 +66,9 @@ export function ProofForm({ media }: { media: MediaDetail }) {
               {error}
             </p>
           )}
-          <button type="submit" className="secondary" disabled={pending}>
+          <SubmitButton className="secondary" disabled={pending}>
             {pending ? "Enviando…" : "Enviar comprovante"}
-          </button>
+          </SubmitButton>
         </form>
       )}
     </section>

@@ -5,6 +5,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import type { AffiliateLink } from "@/modules/products/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 type Props = { productId: string; link?: AffiliateLink; onDone?: () => void };
 
@@ -40,7 +41,7 @@ export function LinkForm({ productId, link, onDone }: Props) {
       <input
         id={`${id}-url`}
         name="url"
-        type="url"
+        inputMode="url"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
         maxLength={2048}
@@ -66,9 +67,9 @@ export function LinkForm({ productId, link, onDone }: Props) {
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {pending ? "Salvando…" : link ? "Salvar link" : "Adicionar link"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

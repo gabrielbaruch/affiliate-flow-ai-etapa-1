@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -42,3 +43,11 @@ def test_system_status_reports_worker_down(client, admin, login):
 def test_system_status_reports_worker_up(worker, client, admin, login):
     login(client)
     assert client.get("/api/v1/system/status").json()["checks"]["worker"] == "ok"
+
+
+def test_status_does_not_wait_the_whole_deadline(client, admin, login, worker):
+    login(client)
+    client.get("/api/v1/system/status")
+    start = time.perf_counter()
+    assert client.get("/api/v1/system/status").json()["checks"]["worker"] == "ok"
+    assert time.perf_counter() - start < 0.7

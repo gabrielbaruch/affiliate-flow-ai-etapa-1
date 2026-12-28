@@ -7,6 +7,7 @@ import { apiSend } from "@/lib/api-client";
 import { CopyButton } from "@/modules/content/copy-button";
 import { ActionButton } from "@/modules/shell/action-button";
 import Link from "@/modules/shell/link";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { Assistant, Conversion, Match, MatchResult } from "./types";
 
@@ -132,9 +133,9 @@ export function Converter({ assistant, open }: Props) {
               Cole um por linha, na mesma ordem da lista acima. Se a linha também tiver a página do
               produto, como em uma planilha, a ordem não importa.
             </p>
-            <button type="submit" disabled={pending}>
+            <SubmitButton disabled={pending}>
               {pending && !result ? "Conferindo…" : "Conferir links"}
-            </button>
+            </SubmitButton>
           </form>
         </>
       )}

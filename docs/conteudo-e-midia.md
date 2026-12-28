@@ -46,11 +46,12 @@ As telas, a validação e a verificação de alegações valem para o provedor n
 
 | Tipo | Formatos | Limite |
 |---|---|---|
-| Imagem | JPEG, PNG, WebP | 5 MB e 25 megapixels |
+| Imagem | JPEG, PNG, WebP, HEIC (iPhone) | 50 MB e 50 megapixels |
 | Vídeo | MP4, MOV, WebM | 50 MB |
 | Áudio | MP3, WAV, M4A | 50 MB |
 
 - O tipo é descoberto pelo conteúdo do arquivo, não pelo nome.
+- Fotos grandes são reduzidas para até 4.096 pixels no lado maior, e HEIC vira JPEG. O arquivo original não é guardado.
 - Origem, licença e confirmação do direito de uso são obrigatórias. CC BY exige crédito ao autor. Licenças que proíbem uso comercial não estão na lista.
 - Uma mídia pode ter vários produtos. Licença vencida é sinalizada e deixa de contar na pontuação.
 - Imagens são regravadas sem metadados. **Vídeos e áudios são guardados como vieram**, com metadados que podem incluir localização. Os vídeos gerados pelo sistema não levam esses metadados. No envio, o sistema mede a duração e recusa arquivos sem faixa de vídeo ou de áudio. MOV pode não tocar em todos os navegadores.
@@ -58,6 +59,6 @@ As telas, a validação e a verificação de alegações valem para o provedor n
 
 ### Comprovante da licença
 
-Na página da mídia, envie um PDF ou imagem: recibo, contrato ou captura da página da licença. Mudar origem, fonte, licença, crédito ou validade exige um comprovante novo; os antigos não são apagados. O sistema guarda o documento, mas **não confere a autenticidade**. Obra própria, com origem "Produção própria" e licença "Direitos próprios", vale pela sua declaração.
+Na página da mídia, envie um PDF ou imagem de até 5 MB: recibo, contrato ou captura da página da licença. Mudar origem, fonte, licença, crédito ou validade exige um comprovante novo; os antigos não são apagados. O sistema guarda o documento, mas **não confere a autenticidade**. Obra própria, com origem "Produção própria" e licença "Direitos próprios", vale pela sua declaração.
 
 As imagens enviadas na Etapa 2 foram transferidas para a biblioteca. O endereço `/api/v1/products/{id}/images` deixou de existir; use `/api/v1/media`.

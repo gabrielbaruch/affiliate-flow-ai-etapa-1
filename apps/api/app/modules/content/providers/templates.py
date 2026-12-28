@@ -15,6 +15,7 @@ from app.modules.platforms.rules import Platform
 
 MAX_FEATURES_IN_SCRIPT = 6
 MAX_FEATURES_IN_CAPTION = 4
+STARTER_HASHTAGS = 5
 DISCLOSURE = (
     "Publicidade: contém link de afiliado. Posso receber comissão pelas compras feitas por ele."
 )
@@ -131,6 +132,12 @@ class _Writer:
         tags = ["publi", "linkdeafiliado", self.brief.platform.value.replace("_", "")]
         tags += [tag for tag in (category, *words[:3]) if re.fullmatch(r"[a-z]\w{1,48}", tag)]
         return [f"#{tag}" for tag in dict.fromkeys(tags)]
+
+
+def starter_caption(brief: Brief, *, include_price: bool, index: int) -> tuple[str, list[str]]:
+    """Legenda e hashtags para um rascunho que ainda não tem texto. A pessoa revisa depois."""
+    writer = _Writer(brief, GenerationRequest("", Tone.DIRECT, include_price, 1, index), index)
+    return writer.caption(), writer.hashtags()[:STARTER_HASHTAGS]
 
 
 def _presentation(w: _Writer) -> str:

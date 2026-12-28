@@ -338,6 +338,7 @@ def test_same_video_in_another_draft_is_refused(api, net, prepared):
         video_job_id=post["video_job"]["id"],
         link_id=post["link"]["id"],
         content_id=post["content_id"],
+        allow_repeated=True,
     )
     response = ask(api, account, approve(api, edited(api, copy, caption=post["caption"] + " #ad")))
     assert response.status_code == 409 and "vídeo já tem" in response.json()["detail"]

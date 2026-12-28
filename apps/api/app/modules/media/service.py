@@ -95,6 +95,15 @@ def read_file(
     return content
 
 
+def require_file(db: Session, media_id: uuid.UUID) -> None:
+    """Confere se o arquivo ainda pode ser visto, sem ler o conteúdo."""
+    found = db.scalar(
+        select(MediaAsset.id).where(MediaAsset.id == media_id, MediaAsset.deleted_at.is_(None))
+    )
+    if found is None:
+        raise NotFoundError("Arquivo não encontrado.")
+
+
 def _lock_media(db: Session, media_id: uuid.UUID) -> MediaAsset:
     media = db.scalar(select(MediaAsset).where(MediaAsset.id == media_id).with_for_update())
     if media is None:

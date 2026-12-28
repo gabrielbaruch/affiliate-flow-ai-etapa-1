@@ -5,9 +5,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from app.core.types import CleanText, Name
+from app.core.types import Name
 from app.modules.categories.schemas import CategoryOut
-from app.modules.platforms.rules import Platform
+from app.modules.platforms.rules import Platform, StoreUrl
 from app.modules.products.schemas import (
     Description,
     FieldCheck,
@@ -49,8 +49,8 @@ class ItemValues(BaseModel):
 class ItemUpdate(ItemValues):
     """Altera só os campos enviados."""
 
-    product_url: CleanText | None = None
-    affiliate_url: CleanText | None = None
+    product_url: StoreUrl | None = None
+    affiliate_url: StoreUrl | None = None
 
 
 class ItemComplete(BaseModel):

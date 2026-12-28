@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { CopyButton } from "./copy-button";
 import { type Content, type ContentFields, type Issue, type Provider, TEXT_LABELS } from "./types";
@@ -170,9 +171,9 @@ export function ContentEditor({ productId, providers, content }: Props) {
             {error}
           </p>
         )}
-        <button type="submit" disabled={pending || !changed}>
+        <SubmitButton disabled={pending || !changed}>
           {pending ? "Salvando…" : content ? "Salvar nova versão" : "Salvar conteúdo"}
-        </button>
+        </SubmitButton>
       </form>
       <VariationPanel productId={productId} providers={providers} onUse={applyGenerated} />
     </div>

@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { type ContentFields, type Provider, TEXT_LABELS } from "./types";
 
@@ -102,9 +103,9 @@ export function VariationPanel({ productId, providers, onUse }: Props) {
             {error}
           </p>
         )}
-        <button type="submit" disabled={pending || !model}>
+        <SubmitButton disabled={pending || !model}>
           {pending ? "Gerando…" : drafts.length ? "Gerar outras" : "Gerar variações"}
-        </button>
+        </SubmitButton>
       </form>
 
       <ol className="variations">

@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
 import { CopyButton } from "@/modules/content/copy-button";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { CodeField } from "./code-field";
 
@@ -123,9 +124,9 @@ export function TwoFactorPanel({ status }: { status: TwoFactorStatus }) {
         <CodeField id="enable-code" label="Código de 6 dígitos que apareceu" autoFocus />
         {alert}
         <div className="row-actions">
-          <button type="submit" disabled={pending}>
+          <SubmitButton disabled={pending}>
             Ativar
-          </button>
+          </SubmitButton>
           <button
             type="button"
             className="secondary"
@@ -159,9 +160,9 @@ export function TwoFactorPanel({ status }: { status: TwoFactorStatus }) {
           <>
             <PasswordField id="setup-password" />
             {alert}
-            <button type="submit" disabled={pending}>
+            <SubmitButton disabled={pending}>
               Começar
-            </button>
+            </SubmitButton>
           </>
         )}
       </form>
@@ -189,9 +190,9 @@ export function TwoFactorPanel({ status }: { status: TwoFactorStatus }) {
           <p className="hint">Os códigos antigos deixam de valer.</p>
           <PasswordField id="renew-password" />
           <CodeField id="renew-code" label="Código do aplicativo ou de recuperação" recovery />
-          <button type="submit" disabled={pending}>
+          <SubmitButton disabled={pending}>
             Gerar códigos
-          </button>
+          </SubmitButton>
         </form>
       </details>
       <details>
@@ -203,9 +204,9 @@ export function TwoFactorPanel({ status }: { status: TwoFactorStatus }) {
           <p className="hint">O login volta a pedir só a senha.</p>
           <PasswordField id="disable-password" />
           <CodeField id="disable-code" label="Código do aplicativo ou de recuperação" recovery />
-          <button type="submit" disabled={pending}>
+          <SubmitButton disabled={pending}>
             Desligar
-          </button>
+          </SubmitButton>
         </form>
       </details>
     </>

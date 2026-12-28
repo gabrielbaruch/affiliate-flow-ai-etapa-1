@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import type { AffiliateLink } from "@/modules/products/types";
 import type { VideoJob } from "@/modules/videos/types";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import { LinkSelect, VideoSelect } from "./post-fields";
 import { ReviewPanel } from "./review-panel";
@@ -152,9 +153,9 @@ export function PostEditor({ post, jobs, links }: Props) {
             {message.text}
           </p>
         )}
-        <button type="submit" disabled={pending || !(changed || (unconfirmed && confirmed))}>
+        <SubmitButton disabled={pending || !(changed || (unconfirmed && confirmed))}>
           {pending ? "Salvando…" : "Salvar rascunho"}
-        </button>
+        </SubmitButton>
       </form>
       <ReviewPanel key={`${post.revision}-${post.status}`} post={post} unsaved={changed} />
     </div>

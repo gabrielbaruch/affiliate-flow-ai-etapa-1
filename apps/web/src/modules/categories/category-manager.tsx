@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { apiSend } from "@/lib/api-client";
 import { ActionButton } from "@/modules/shell/action-button";
+import { SubmitButton } from "@/modules/shell/submit-button";
 
 import type { Category } from "./types";
 
@@ -39,9 +40,9 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <SubmitButton disabled={pending}>
         {category ? "Salvar nome" : "Criar categoria"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

@@ -1,0 +1,35 @@
+# Só para quem edita o código: API e painel recarregam sozinhos, e tudo fica mais lento.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+# Para voltar ao uso normal: docker compose up -d --build --wait
+services:
+  migrate:
+    volumes:
+      - ./apps/api/app:/srv/app:ro
+      - ./apps/api/alembic:/srv/alembic
+
+  api:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    environment:
+      # Pastas do Windows montadas no Docker não emitem eventos de alteração.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./apps/api/app:/srv/app:ro
+      - ./apps/api/alembic:/srv/alembic:ro
+
+  worker:
+    volumes:
+      - ./apps/api/app:/srv/app:ro
+
+  publicador:
+    volumes:
+      - ./apps/api/app:/srv/app:ro
+
+  saida:
+    volumes:
+      - ./apps/api/app:/srv/app:ro
+
+  web:
+    image: affiliate-flow-web:dev
+    build: !override { context: ./apps/web, target: dev }
+    volumes:
+      - ./apps/web/src:/app/src:ro

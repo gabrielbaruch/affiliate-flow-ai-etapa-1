@@ -6,6 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -17,7 +18,7 @@ from app.core.types import CleanText, Name
 from app.modules.affiliate_links.schemas import AffiliateLinkOut
 from app.modules.categories.schemas import CategoryOut
 from app.modules.media.schemas import MediaOut
-from app.modules.platforms.rules import InvalidUrlError, Platform, check_url
+from app.modules.platforms.rules import InvalidUrlError, Platform, StoreUrl, check_url
 from app.modules.products.scoring import Score
 
 Price = Annotated[Decimal, Field(gt=0, le=Decimal("9999999.99"), decimal_places=2)]
@@ -71,7 +72,7 @@ class ProductCreate(BaseModel):
 
     name: Name
     platform: Platform
-    product_url: CleanText
+    product_url: StoreUrl
     category_id: uuid.UUID | None = None
     price: Price
     commission_percent: Percent | None = None
@@ -89,7 +90,7 @@ class ProductUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name | None = None
-    product_url: CleanText | None = None
+    product_url: StoreUrl | None = None
     category_id: uuid.UUID | None = None
     price: Price | None = None
     commission_percent: Percent | None = None
@@ -99,6 +100,8 @@ class ProductUpdate(BaseModel):
     rating: Rating | None = None
     image_url: ImageUrl | None = None
     notes: Notes | None = None
+    # A versão que a pessoa estava vendo. Se outra aba salvou depois, nada é gravado por cima.
+    base_updated_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def _required_fields_stay_filled(self) -> Self:
@@ -108,6 +111,13 @@ class ProductUpdate(BaseModel):
                     "Nome, URL do produto, preço e características não aceitam valor nulo."
                 )
         return self
+
+
+class SimilarProduct(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
 
 
 class ProductOut(BaseModel):
@@ -135,3 +145,5 @@ class ProductOut(BaseModel):
     links: list[AffiliateLinkOut]
     media: list[MediaOut]
     score: Score
+    # Mesmo nome e mesma loja, com outro endereço. Só na consulta de um produto.
+    similar: list[SimilarProduct] = []

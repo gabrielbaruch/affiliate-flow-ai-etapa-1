@@ -271,3 +271,48 @@ def test_features_are_stored_searchable_and_logged(api, make_product):
     assert history(api, product["id"])[0][2] == {
         "features": {"from": ["Bateria de 20 horas", "Cor preta"], "to": []}
     }
+
+
+def test_address_is_saved_clean(api, make_product):
+    product = make_product(product_url="Olha: http://m.shopee.com.br/Fone-Dobrável-i.7.8?a=1")
+    assert product["product_url"] == "https://shopee.com.br/Fone-Dobr%C3%A1vel-i.7.8?a=1"
+    assert product["external_id"] == "7.8"
+
+
+def test_edit_does_not_overwrite_another_tab(api, make_product):
+    product = make_product()
+    path = f"{URL}/{product['id']}"
+    seen = {"base_updated_at": product["updated_at"]}
+    first = api.patch(path, json=seen | {"notes": "aba 1"})
+    assert first.status_code == 200
+    second = api.patch(path, json=seen | {"notes": "aba 2"})
+    assert second.status_code == 409
+    assert "outra aba" in second.json()["detail"]
+    assert api.get(path).json()["notes"] == "aba 1"
+    current = {"base_updated_at": first.json()["updated_at"], "notes": "aba 2"}
+    assert api.patch(path, json=current).status_code == 200
+
+
+def test_same_product_under_another_address_is_pointed_out(api, make_product):
+    ad = make_product(name="Fone Azul")
+    catalog = make_product(name="FONE AZUL")
+    make_product(name="Fone Verde")
+    make_product(
+        name="Fone Azul",
+        platform="mercado_livre",
+        product_url="https://produto.mercadolivre.com.br/MLB-99-fone",
+    )
+    similar = api.get(f"{URL}/{catalog['id']}").json()["similar"]
+    assert similar == [{"id": ad["id"], "name": "Fone Azul"}]
+    api.delete(f"{URL}/{ad['id']}")
+    assert api.get(f"{URL}/{catalog['id']}").json()["similar"] == []
+
+
+def test_length_errors_are_in_portuguese(api):
+    payload = {"name": "F", "platform": "shopee", "product_url": "x", "price": "1"}
+    response = api.post(URL, json=payload | {"features": ["x" * 201] + ["ok"] * 25})
+    messages = [error["msg"] for error in response.json()["detail"]]
+    assert "O mínimo é de 2 caracteres." in messages
+    assert "O máximo é de 20 itens." in messages
+    response = api.post(URL, json=payload | {"features": ["x" * 201]})
+    assert "O máximo é de 200 caracteres." in [e["msg"] for e in response.json()["detail"]]

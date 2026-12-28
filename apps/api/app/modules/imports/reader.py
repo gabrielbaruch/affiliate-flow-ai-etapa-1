@@ -24,7 +24,13 @@ from app.modules.affiliate_links.models import AffiliateLink
 from app.modules.categories.models import Category
 from app.modules.imports.models import ImportItem
 from app.modules.imports.schemas import ItemStatus, ItemValues, PreviewRow, RowStatus
-from app.modules.platforms.rules import RULES, InvalidUrlError, Platform, recognize_url
+from app.modules.platforms.rules import (
+    RULES,
+    InvalidUrlError,
+    Platform,
+    clean_url,
+    recognize_url,
+)
 from app.modules.products.models import Product
 
 MAX_ROWS = 1000
@@ -168,6 +174,8 @@ def _explain(error: dict) -> str:
     known = {
         "string_too_long": "texto longo demais.",
         "string_too_short": "texto curto demais.",
+        "too_long": "texto longo demais.",
+        "too_short": "texto curto demais.",
         "greater_than": "precisa ser maior que zero.",
         "greater_than_equal": "não pode ser negativa.",
         "less_than_equal": "valor grande demais.",
@@ -179,7 +187,8 @@ def _explain(error: dict) -> str:
 
 def _urls(row: PreviewRow, cells: dict[str, str]) -> None:
     """Reconhece os endereços. Um link de afiliado na coluna errada é entendido como tal."""
-    original, affiliate = cells.get("url_original", ""), cells.get("url_afiliado", "")
+    original = clean_url(cells.get("url_original", ""))
+    affiliate = clean_url(cells.get("url_afiliado", ""))
     row.url = (original or affiliate)[:300]
     if not original and not affiliate:
         raise CellError("Falta o endereço.")
